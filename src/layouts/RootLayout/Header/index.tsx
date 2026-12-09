@@ -4,6 +4,7 @@ import ThemeToggle from "./ThemeToggle"
 import PostViewToggle from "./PostViewToggle"
 import styled from "@emotion/styled"
 import { useRouter } from "next/router"
+import { useEffect, useState } from "react"
 import { zIndexes } from "src/styles/zIndexes"
 
 type Props = {
@@ -12,22 +13,62 @@ type Props = {
 
 const Header: React.FC<Props> = ({ fullWidth }) => {
   const router = useRouter()
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const handleScroll = () => setScrolled(window.scrollY > 4)
+
+    handleScroll()
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    return () => window.removeEventListener("scroll", handleScroll)
+  }, [])
 
   return (
-    <StyledWrapper>
-      <div data-full-width={fullWidth} className="container">
-        <Logo />
-        <div className="nav">
-          <ThemeToggle />
-          {router.pathname === "/" && <PostViewToggle />}
-          <NavBar />
+    <>
+      {/* 스크롤한 글이 헤더 위·옆 틈으로 비치지 않게 페이지 색 띠로 덮는다 */}
+      <StyledVeil aria-hidden data-show={scrolled} />
+      <StyledWrapper>
+        <div data-full-width={fullWidth} className="container">
+          <Logo />
+          <div className="nav">
+            <ThemeToggle />
+            {router.pathname === "/" && <PostViewToggle />}
+            <NavBar />
+          </div>
         </div>
-      </div>
-    </StyledWrapper>
+      </StyledWrapper>
+    </>
   )
 }
 
 export default Header
+
+// 헤더 아래 끝(0.75rem + 3rem + 테두리)보다 조금 더 내려와 끝을 부드럽게 흐린다
+export const HEADER_VEIL_HEIGHT = 74
+
+const StyledVeil = styled.div`
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: ${zIndexes.header - 1};
+  height: ${HEADER_VEIL_HEIGHT}px;
+  pointer-events: none;
+  background: linear-gradient(
+    ${({ theme }) => theme.surfaces.pageColor} 82%,
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 0.2s ${({ theme }) => theme.variables.easing};
+
+  &[data-show="true"] {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`
 
 const StyledWrapper = styled.div`
   view-transition-name: site-header;
