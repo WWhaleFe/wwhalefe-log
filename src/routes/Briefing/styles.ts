@@ -329,7 +329,22 @@ export const StyledRoot = styled.div`
     align-items: center;
     max-width: 100%;
   }
+  /* 날짜 줄은 회전 띠처럼 움직이므로 줄 밖으로 나간 단추는 잘라 내고, 움직이는 알약(.ind)은 글자 밑에 깐다 */
+  .datenav .dates {
+    position: relative;
+    overflow: clip;
+  }
+  .dates > .ind {
+    position: absolute;
+    z-index: 0;
+    border-radius: var(--pill);
+    background: var(--pill-bg);
+    box-shadow: var(--pill-sh);
+    pointer-events: none;
+  }
   .dates > button {
+    position: relative;
+    z-index: 1;
     padding: 0.25rem 0.625rem;
     font-family: var(--mono);
     font-size: 12px;

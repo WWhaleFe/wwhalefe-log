@@ -13,7 +13,10 @@ import {
 import { barHTML, calHTML, optHTML, initialState, OPTS, STORE } from "./render"
 
 const esc = (v: string) =>
-  v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c))
+  v.replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c)
+  )
 
 type Options = BriefingProps & {
   // 그 날짜 데이터를 받아 둔다(이미 받았으면 바로 끝난다)
@@ -201,7 +204,9 @@ export function mountBriefing(
         empty.className = "empty clay"
         sections.prepend(empty)
       }
-      const what = tile ? `‘${esc(tileLabel())}’에 해당하는` : `‘${esc(q.trim())}’가 들어간`
+      const what = tile
+        ? `‘${esc(tileLabel())}’에 해당하는`
+        : `‘${esc(q.trim())}’가 들어간`
       empty.innerHTML = `<p>${what} 소식이 없습니다.</p><button type="button" data-act="clear-all">필터 해제</button>`
     } else empty?.remove()
     curSec = -1
@@ -266,43 +271,157 @@ export function mountBriefing(
     sheet.setAttribute("aria-hidden", "false")
     one(".panel").focus({ preventScroll: true })
   }
-  // 날짜 줄 전환을 거리에 맞춰 고른다.
-  // 가까운 날(1~3칸)은 단추가 제자리로 천천히 미끄러지고, 먼 날은 줄 전체가 빠르게 감겨 들어오며 멈춘다.
-  // 실제 거리만큼 움직이지 않고 거리의 로그만큼만 밀어(중간 날짜는 건너뜀) 시간은 짧게, 속도감은 크게 준다.
-  function dateMotion(src: string, date: string) {
-    const html = document.documentElement
-    const list = sourceDates(index, src)
-    const from = list.indexOf(doc.date),
-      to = list.indexOf(date)
-    const dist = from < 0 || to < 0 ? 0 : Math.abs(to - from)
-    html.classList.remove("bf-near", "bf-far")
-    if (!dist) return
-    const lg = Math.log2(dist)
-    if (dist <= 3) {
-      html.classList.add("bf-near")
-      html.style.setProperty("--bf-dur", `${0.46 + 0.04 * dist}s`)
-      return
-    }
-    const strip = root.querySelector<HTMLElement>(".dates")
-    const items = strip
-      ? [...strip.children].filter((b) => (b as HTMLElement).offsetWidth)
-      : []
-    const itemW = items.length
-      ? (strip as HTMLElement).offsetWidth / items.length
-      : 60
-    html.classList.add("bf-far")
-    html.style.setProperty("--bf-dir", to > from ? "1" : "-1")
-    html.style.setProperty(
-      "--bf-shift",
-      `${Math.round(itemW * Math.min(dist, 4 + lg, 9))}px`
-    )
-    html.style.setProperty("--bf-dur", `${Math.min(0.5 + 0.05 * lg, 0.72)}s`)
+  // 날짜 줄은 회전 띠(캐러셀)처럼 움직인다. 바뀌기 전 단추 자리를 재 두고, 새 줄을 그린 뒤
+  // 모든 단추를 같은 거리만큼 되돌려 놓았다가 한꺼번에 제자리로 밀어 준다(줄이 한 덩어리로 움직임).
+  // 줄 밖으로 나가는 옛 날짜는 복제본을 잠깐 붙여 같이 밀려 나가게 하고, 먹색 알약은 따로 옛 자리에서 새 자리로 간다.
+  // 움직임은 시계 용두를 돌릴 때처럼 한 칸씩 '딸깍' 걸리며 간다(칸마다 빠르게 출발해 단단히 멈춤).
+  // 가까운 날(1~3칸)은 칸 수만큼 또박또박, 먼 날은 거리의 로그만큼만(최대 9칸) 돌리되 처음엔 빠르게 돌다
+  // 끝으로 갈수록 칸 간격이 벌어지며 느려지고, 마지막 칸에서 살짝 넘쳤다 제자리에 걸린다.
+  type StripSnap = {
+    pos: Map<string, DOMRect>
+    els: Map<string, HTMLElement>
+    on?: DOMRect
   }
-  function clearMotion() {
-    const html = document.documentElement
-    html.classList.remove("bf-near", "bf-far")
-    for (const k of ["--bf-dir", "--bf-shift", "--bf-dur"])
-      html.style.removeProperty(k)
+  function snapStrip(): StripSnap | null {
+    const strip = root.querySelector<HTMLElement>(".dates")
+    if (!strip) return null
+    const pos = new Map<string, DOMRect>(),
+      els = new Map<string, HTMLElement>()
+    let on: DOMRect | undefined
+    strip.querySelectorAll<HTMLElement>("button[data-date]").forEach((b) => {
+      if (!b.offsetWidth) return
+      const r = b.getBoundingClientRect()
+      pos.set(b.dataset.date!, r)
+      els.set(b.dataset.date!, b.cloneNode(true) as HTMLElement)
+      if (b.classList.contains("on")) on = r
+    })
+    return { pos, els, on }
+  }
+  function slideStrip(prev: StripSnap | null, dist: number, dir: number) {
+    const strip = root.querySelector<HTMLElement>(".dates")
+    if (!strip || !prev || reduced()) return []
+    const btns = [
+      ...strip.querySelectorAll<HTMLElement>("button[data-date]"),
+    ].filter((b) => b.offsetWidth)
+    if (!btns.length) return []
+    // 자리 재기는 움직임을 걸기 전에 모두 끝낸다(걸고 나면 rect 에 이동이 섞인다)
+    const sr = strip.getBoundingClientRect()
+    const on = btns.find((b) => b.classList.contains("on"))
+    const nr = on?.getBoundingClientRect()
+    const rowTop = btns[0].offsetTop,
+      rowH = btns[0].offsetHeight
+    const itemW = sr.width / btns.length
+    const common = btns.find((b) => prev.pos.has(b.dataset.date!))
+    const far = dist > 3 || !common
+    const lg = Math.log2(Math.max(dist, 1))
+    const dx = far
+      ? dir * itemW * Math.min(Math.max(dist, 3), 4 + lg, 9)
+      : prev.pos.get(common!.dataset.date!)!.left -
+        common!.getBoundingClientRect().left
+    // 칸 수와 칸마다의 출발 시각: 먼 날은 감속 곡선(1-(1-t)^3)의 역으로 시각을 잡아 칸 간격이 점점 벌어진다
+    const n = Math.max(
+      1,
+      Math.round(
+        far
+          ? Math.min(Math.max(dist, 3), 4 + lg, 9)
+          : Math.max(dist, Math.round(Math.abs(dx) / itemW))
+      )
+    )
+    const duration = far ? Math.min(560 + 30 * n, 820) : 250 + 150 * n
+    const at = (k: number) => (far ? 1 - Math.pow(1 - k / n, 1 / 3) : k / n)
+    const TICK = "cubic-bezier(0.25, 0, 0, 1)" // 빠르게 출발해 단단히 멈춤(딸깍)
+    const LAST = "cubic-bezier(0.3, 1.45, 0.5, 1)" // 마지막 칸은 살짝 넘쳤다 걸림
+    const ticks = (frame: (p: number) => Keyframe): Keyframe[] =>
+      Array.from({ length: n + 1 }, (_, k) => ({
+        ...frame(k / n),
+        offset: at(k),
+        easing: k === n - 1 ? LAST : TICK,
+      }))
+    const easing = "linear"
+    const row = ticks((p) => ({ transform: `translateX(${dx * (1 - p)}px)` }))
+    const anims: Animation[] = []
+    const clones: HTMLElement[] = []
+    // 줄 밖으로 나가는 옛 날짜: 옛 자리에서 시작해 같은 거리만큼 밀려 나간다
+    prev.pos.forEach((r, d) => {
+      if (btns.some((b) => b.dataset.date === d)) return
+      const c = prev.els.get(d)!
+      c.removeAttribute("data-act")
+      c.removeAttribute("aria-current")
+      c.setAttribute("aria-hidden", "true")
+      c.tabIndex = -1
+      if (!far) c.classList.remove("on")
+      Object.assign(c.style, {
+        position: "absolute",
+        left: `${r.left - sr.left - dx}px`,
+        top: `${rowTop}px`,
+        width: `${r.width}px`,
+        height: `${rowH}px`,
+        margin: "0",
+        boxSizing: "border-box",
+        pointerEvents: "none",
+      })
+      strip.appendChild(c)
+      clones.push(c)
+    })
+    for (const el of [...btns, ...clones])
+      anims.push(el.animate(row, { duration, easing }))
+    // 먹색 알약: 가까우면 옛 자리에서 새 자리로, 멀면 새 줄과 함께 들어온다
+    let ind: HTMLElement | null = null
+    if (on && nr && (far || prev.on)) {
+      ind = document.createElement("span")
+      ind.className = "ind"
+      Object.assign(ind.style, {
+        left: `${nr.left - sr.left}px`,
+        top: `${rowTop}px`,
+        width: `${nr.width}px`,
+        height: `${nr.height}px`,
+      })
+      strip.prepend(ind)
+      const fromX = far ? dx : prev.on!.left - nr.left
+      const fromW = far ? nr.width : prev.on!.width
+      anims.push(
+        ind.animate(
+          ticks((p) => ({
+            transform: `translateX(${fromX * (1 - p)}px)`,
+            width: `${fromW + (nr.width - fromW) * p}px`,
+          })),
+          { duration, easing }
+        )
+      )
+      // 알약이 지나가는 동안 글자색은 알약이 거의 도착했을 때 바꾼다(밝은 바탕에 흰 글자가 뜨지 않게)
+      const plain = getComputedStyle(btns.find((b) => b !== on) || on).color
+      const inv = getComputedStyle(on).color
+      anims.push(
+        on.animate(
+          [
+            { background: "transparent", boxShadow: "none", color: plain },
+            { color: plain, offset: at(Math.max(n - 1, 0)) },
+            { background: "transparent", boxShadow: "none", color: inv },
+          ],
+          { duration, easing: "linear" }
+        )
+      )
+      const old = btns.find(
+        (b) =>
+          b !== on &&
+          b.dataset.date &&
+          prev.on &&
+          prev.pos.get(b.dataset.date) === prev.on
+      )
+      if (old && !far)
+        anims.push(
+          old.animate(
+            [{ color: inv }, { color: plain, offset: at(1) }, { color: plain }],
+            { duration, easing: "linear" }
+          )
+        )
+    }
+    anims.forEach((a) => a.pause())
+    Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => {
+      clones.forEach((c) => c.remove())
+      ind?.remove()
+    })
+    return anims
   }
   async function go(src: string, date: string) {
     if (navigating || (src === doc.key && date === doc.date)) {
@@ -317,9 +436,17 @@ export function mountBriefing(
     root.classList.add("loading")
     root.setAttribute("aria-busy", "true")
     await preload(src, date)
+    const dates = sourceDates(index, src)
+    const from = dates.indexOf(doc.date),
+      to = dates.indexOf(date)
+    const dist = from < 0 || to < 0 ? 0 : Math.abs(to - from)
+    const prev = snapStrip()
+    let slides: Animation[] = []
     const update = async () => {
       const completed = await show(src, date)
       if (!completed) return
+      // 새 줄을 그린 즉시 출발 자리에 세워 두고(멈춤), 화면 전환이 보이기 시작할 때 함께 출발한다
+      slides = slideStrip(prev, dist, to >= from ? 1 : -1)
       await afterRouteRender()
       const next = document.querySelector<HTMLElement>(".bf")
       const at = Number(next?.dataset.collapse) || 0
@@ -329,18 +456,21 @@ export function mountBriefing(
     }
     try {
       if (canAnimateTransition()) {
-        dateMotion(src, date)
         document.documentElement.classList.add("briefingtx")
         const transition = (document as TransitionDocument)
           .startViewTransition!(update)
-        transition.ready.catch(() => {})
+        transition.ready
+          .then(() => slides.forEach((a) => a.play()))
+          .catch(() => slides.forEach((a) => a.play()))
         await transition.finished.catch(() => {})
-      } else await update()
+      } else {
+        await update()
+        slides.forEach((a) => a.play())
+      }
     } catch {
       /* 취소된 라우트는 현재 화면을 유지한다. */
     } finally {
       document.documentElement.classList.remove("briefingtx")
-      clearMotion()
       root.classList.remove("loading")
       root.removeAttribute("aria-busy")
       navigating = false
