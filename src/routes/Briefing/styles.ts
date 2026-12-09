@@ -1434,6 +1434,7 @@ export const StyledRoot = styled.div`
   }
   .rgrid button {
     position: relative;
+    padding: 0;
     height: 2.25rem;
     border: 0;
     background: none;
@@ -1462,57 +1463,73 @@ export const StyledRoot = styled.div`
     border-radius: var(--pill);
     background: var(--today);
   }
-  .rgrid button:not(:disabled):not(.s):not(.e):not(.in):hover {
+  .rgrid button:not(:disabled):not(.s):not(.e):hover > span {
     background: var(--hover);
-    border-radius: var(--pill);
   }
   /* 기간: 사이는 옅은 띠, 첫날·끝날은 먹색 알약(호텔 예약 달력처럼 이어 칠함) */
+  /* 기간 표시: 첫날·끝날은 먹색 동그라미, 그 사이는 동그라미와 같은 높이의 라임 띠를 칸 뒤에 이어 깐다.
+     줄 끝(토)·줄 처음(일)과 달의 처음·끝에서는 띠 끝을 둥글게 마감한다 */
   .rgrid {
-    --band: color-mix(in srgb, var(--accent) 38%, transparent);
+    --band: color-mix(in srgb, var(--accent) 40%, transparent);
+    --dot: 2.125rem;
+    isolation: isolate;
+  }
+  .rgrid button > span {
+    display: inline-grid;
+    place-items: center;
+    width: var(--dot);
+    height: var(--dot);
+    border-radius: var(--pill);
+  }
+  .rgrid button.in::before,
+  .rgrid button.band::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: var(--dot);
+    margin-top: calc(var(--dot) / -2);
+    background: var(--band);
+  }
+  .rgrid button.s.band::before {
+    left: 50%;
+  }
+  .rgrid button.e.band::before {
+    right: 50%;
+  }
+  .rgrid button.in:nth-child(7n + 7)::before,
+  .rgrid button.in:last-child::before {
+    right: 2px;
+    border-radius: 0 var(--pill) var(--pill) 0;
+  }
+  .rgrid button.in:nth-child(7n + 1)::before,
+  .rgrid span + button.in::before {
+    left: 2px;
+    border-radius: var(--pill) 0 0 var(--pill);
+  }
+  .rgrid button.s.band:nth-child(7n + 7)::before,
+  .rgrid button.s.band:last-child::before,
+  .rgrid button.e.band:nth-child(7n + 1)::before,
+  .rgrid span + button.e.band::before {
+    display: none;
   }
   .rgrid button.in {
-    background: var(--band);
     color: var(--t12);
-    border-radius: 0;
   }
-  /* 줄 끝(토)·줄 처음(일)에서는 띠 끝을 둥글게 마감 */
-  .rgrid button.in:nth-child(7n + 7) {
-    border-radius: 0 var(--pill) var(--pill) 0;
-  }
-  .rgrid button.in:nth-child(7n + 1) {
-    border-radius: var(--pill) 0 0 var(--pill);
-  }
-  /* 달의 첫날·마지막 날에서도 띠 끝을 둥글게 */
-  .rgrid span + button.in {
-    border-radius: var(--pill) 0 0 var(--pill);
-  }
-  .rgrid button.in:last-child {
-    border-radius: 0 var(--pill) var(--pill) 0;
-  }
-  .rgrid button.s,
-  .rgrid button.e {
+  .rgrid button.s > span,
+  .rgrid button.e > span {
     background: var(--pill-bg);
     color: var(--pill-fg);
-    border-radius: var(--pill);
-    box-shadow: var(--pill-sh);
-  }
-  .rgrid button.s:not(.e) {
-    box-shadow: var(--pill-sh), 1.25rem 0 0 0 var(--band);
-  }
-  .rgrid button.e:not(.s) {
-    box-shadow: var(--pill-sh), -1.25rem 0 0 0 var(--band);
-  }
-  .rgrid button.s:nth-child(7n + 7),
-  .rgrid button.e:nth-child(7n + 1) {
     box-shadow: var(--pill-sh);
   }
   .rgrid button.s::after,
   .rgrid button.e::after {
     background: var(--pill-fg);
   }
-  .rgrid button.today:not(.s):not(.e) {
+  .rgrid button.today:not(.s):not(.e) > span {
     box-shadow: inset 0 0 0 1.5px var(--today);
-    border-radius: var(--pill);
   }
   .rfoot {
     display: flex;

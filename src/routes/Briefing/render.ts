@@ -582,15 +582,20 @@ export type RangeState = {
   m: number
   start: string
   end: string
-  hover: string
 }
 export const addDays = (d: string, n: number) => {
   const t = new Date(d + "T00:00")
   t.setDate(t.getDate() + n)
   return isoOf(t.getFullYear(), t.getMonth(), t.getDate())
 }
+// 한 날만 고른 동안에는 그날에서 앞뒤로 최대 기간 안쪽만 고를 수 있다
 export const rangeLimit = (r: RangeState) =>
-  r.start && !r.end ? addDays(r.start, RANGE_MAX_DAYS - 1) : ""
+  r.start && !r.end
+    ? [
+        addDays(r.start, -(RANGE_MAX_DAYS - 1)),
+        addDays(r.start, RANGE_MAX_DAYS - 1),
+      ]
+    : null
 export function rangePresetHTML() {
   return [
     ["7", "최근 7일"],
@@ -613,8 +618,10 @@ export function rangeCalHTML(
 ) {
   const have = index.dates[src] || {}
   const lo = r.start,
-    hi = r.end || (r.start && r.hover > r.start ? r.hover : "")
+    hi = r.end
   const limit = rangeLimit(r)
+  // 띠(band): 기간이 두 날 이상일 때 첫날은 오른쪽 반, 끝날은 왼쪽 반, 사이는 칸 전체를 칠한다
+  const band = !!(lo && hi && lo !== hi)
   const month = (y: number, m: number) => {
     let cells = WD.map(
       (w, i) => `<span class="wd ${i === 0 ? "sun" : ""}">${w}</span>`
@@ -623,20 +630,20 @@ export function rangeCalHTML(
       cells += "<span></span>"
     for (let day = 1; day <= new Date(y, m + 1, 0).getDate(); day++) {
       const d = isoOf(y, m, day)
-      const off = d > today || (!!limit && d > limit)
+      const off = d > today || (!!limit && (d < limit[0] || d > limit[1]))
       const cls = [
         Object.prototype.hasOwnProperty.call(have, d) ? "has" : "",
         d === lo ? "s" : "",
-        d === hi ? "e" : "",
+        d === hi || (lo && !hi && d === lo) ? "e" : "",
         lo && hi && d > lo && d < hi ? "in" : "",
-        lo && !hi && d === lo ? "e" : "",
+        band && (d === lo || d === hi) ? "band" : "",
         d === today ? "today" : "",
       ].join(" ")
       cells += `<button type="button" class="${cls}" ${
         off ? "disabled" : `data-act="range-day" data-d="${d}"`
       } aria-label="${d}"${
         d === lo || d === hi ? ' aria-pressed="true"' : ""
-      }>${day}</button>`
+      }><span>${day}</span></button>`
     }
     return `<div class="mon"><h5>${y}년 ${
       m + 1
