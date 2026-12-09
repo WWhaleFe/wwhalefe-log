@@ -64,6 +64,14 @@ export const Global = () => {
         html.briefingtx .bf .datenav > .dnav.next {
           view-transition-name: bf-date-next;
         }
+        html.briefingtx .bf .datenav > .dnav.wprev {
+          view-transition-name: bf-date-wprev;
+        }
+        html.briefingtx .bf .datenav > .dnav.wnext {
+          view-transition-name: bf-date-wnext;
+        }
+        html.briefingtx::view-transition-group(bf-date-wprev),
+        html.briefingtx::view-transition-group(bf-date-wnext),
         html.briefingtx::view-transition-group(bf-date-prev),
         html.briefingtx::view-transition-group(bf-date-next) {
           animation-duration: 0.34s;
