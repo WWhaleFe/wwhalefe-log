@@ -16,8 +16,10 @@ import TagList from "src/routes/Feed/TagList"
 import { navigateWithTransition } from "src/libs/utils/viewTransition"
 import PostTitleList from "./PostTitleList"
 import AllPostsList from "./AllPostsList"
+import { HEADER_VEIL_HEIGHT } from "src/layouts/RootLayout/Header"
 
-const HEADER_HEIGHT = 73
+// 사이드바 제목이 헤더에 붙지 않게, 헤더 뒤 페이지 색 띠보다 조금 아래에서 멈춘다
+const SIDEBAR_TOP = HEADER_VEIL_HEIGHT + 8
 const RECENT_POST_COUNT = 5
 
 type Props = {
@@ -78,7 +80,7 @@ const BlogLayout: React.FC<Props> = ({
       <aside
         className="lt"
         css={{
-          height: `calc(100vh - ${HEADER_HEIGHT}px)`,
+          height: `calc(100vh - ${SIDEBAR_TOP + 10}px)`,
         }}
       >
         <SideSection name="recent">{recentPosts}</SideSection>
@@ -99,7 +101,7 @@ const BlogLayout: React.FC<Props> = ({
       <aside
         className="rt"
         css={{
-          height: `calc(100vh - ${HEADER_HEIGHT}px)`,
+          height: `calc(100vh - ${SIDEBAR_TOP + 10}px)`,
         }}
       >
         <ProfileCard compact={compactProfile} />
@@ -155,7 +157,7 @@ const StyledWrapper = styled.div`
     position: sticky;
     padding: 0.25rem 1.25rem 2rem;
     margin: 0 -1.25rem;
-    top: ${HEADER_HEIGHT - 10}px;
+    top: ${SIDEBAR_TOP}px;
 
     scrollbar-width: none;
     -ms-overflow-style: none;
