@@ -192,6 +192,16 @@ export function blocksHTML(bs: BriefingBlock[], counter = { n: 0 }) {
   return h
 }
 
+// 참고 원문(요약에 쓰지 않은 수집 원문 수)은 칸이 아니라 수집 정보 줄에 적는다
+const REF = "참고 원문"
+const refText = (d: BriefingDoc) => {
+  const r = d.summary.find((x) => x.label === REF)
+  return r ? ` · <span class="nw">${REF} ${r.n}건</span>` : ""
+}
+// 칸으로 보일 요약: 원래 번호(i)를 유지해야 소식의 f 번호와 맞는다
+const summaryTiles = (d: BriefingDoc) =>
+  d.summary.map((x, i) => ({ ...x, i })).filter((x) => x.label !== REF)
+
 export function tilesHTML(index: BriefingIndex, d: BriefingDoc) {
   if (
     index.sources.find((s) => s.key === d.key)!.tiles !== "summary" ||
@@ -207,10 +217,10 @@ export function tilesHTML(index: BriefingIndex, d: BriefingDoc) {
           }</small></div></button>`
       )
       .join("")
-  return d.summary
+  return summaryTiles(d)
     .map(
-      (x, i) => {
-        // 해당 소식을 찾은 칸만 누르는 필터가 된다(새 기사 n건처럼 원문 수인 칸은 숫자만)
+      ({ i, ...x }) => {
+        // 해당 소식을 찾은 칸만 누르는 필터가 된다
         const on = x.filter && x.n > 0
         const tag = on ? "button" : "div"
         const attrs = on
@@ -235,9 +245,9 @@ export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
           alert: false,
           tile: s.count ? `s:${i}` : "",
         }))
-      : d.summary.slice(0, 5).map((x, i) => ({
+      : summaryTiles(d).slice(0, 5).map((x) => ({
           ...x,
-          tile: x.filter && x.n > 0 ? `f:${i}` : "",
+          tile: x.filter && x.n > 0 ? `f:${x.i}` : "",
         }))
   // 머리가 접혀도 같은 필터를 쓸 수 있게 작은 칸도 단추로 만든다
   return list
@@ -300,17 +310,17 @@ export function pageHTML(
         m.title
       )}</h1><span class="swap"><span class="when mono">${
     state.date
-  } (${wdl}) · ${d.time} 수집 · ${index.dates[state.src]?.[state.date] || 0}${
+  } (${wdl}) · ${d.time} 수집 · <span class="nw">${index.dates[state.src]?.[state.date] || 0}${
     m.unit
-  }</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
+  }</span>${refText(d)}</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
       <div class="mini" id="mini">${miniHTML(index, d)}</div>
       <div class="grow">
         <div>
           <div class="when when-m mono">${state.date} (${wdl}) · ${
     d.time
-  } 수집 · ${index.dates[state.src]?.[state.date] || 0}${
+  } 수집 · <span class="nw">${index.dates[state.src]?.[state.date] || 0}${
     m.unit
-  }</div><div class="intro">${d.intro.map((t) => `<p>${t}</p>`).join("")}</div>
+  }</span>${refText(d)}</div><div class="intro">${d.intro.map((t) => `<p>${t}</p>`).join("")}</div>
           ${
             d.keywords.length
               ? `<div class="kws"><span class="lab">오늘의 키워드</span>${d.keywords

@@ -376,6 +376,9 @@ export const StyledRoot = styled.div`
     line-height: 1.2;
     white-space: nowrap;
   }
+  .hero .when .nw {
+    white-space: nowrap;
+  }
   .hero .when {
     color: var(--t11);
     font-size: 13px;
@@ -1640,6 +1643,7 @@ export const StyledRoot = styled.div`
     }
     .hero .when-m {
       display: block;
+      white-space: normal;
       margin-bottom: 0.5rem;
     }
     .hero {
