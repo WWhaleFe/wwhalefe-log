@@ -622,7 +622,8 @@ export const StyledRoot = styled.div`
     color: var(--t10);
     margin-right: 0.25rem;
   }
-  .kws button {
+  /* 오늘의 키워드는 읽기 전용 표시(누르는 필터는 쓰지 않아 뺐다) */
+  .kws .kw {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
@@ -633,14 +634,6 @@ export const StyledRoot = styled.div`
     background: var(--soft-bg);
     border: 1px solid var(--soft-bd);
     box-shadow: var(--soft-sh);
-  }
-  .kws button:hover {
-    background: var(--hover);
-  }
-  .kws button.on {
-    background: var(--pill-bg);
-    color: var(--pill-fg);
-    box-shadow: var(--pill-sh);
   }
   .kws .mono {
     font-size: 12px;

@@ -143,7 +143,7 @@ export function mountBriefing(
   const tileLabel = () =>
     root.querySelector<HTMLElement>(`.tiles [data-tile="${tile}"] .k`)
       ?.textContent || ""
-  // 필터는 한 번에 하나만 건다. 칸을 고르면 검색·키워드를 비우고, 검색·키워드를 고르면 칸 필터를 푼다.
+  // 필터는 한 번에 하나만 건다. 칸을 고르면 검색어를 비우고, 검색어를 넣으면 칸 필터를 푼다.
   // (둘을 함께 걸면 겹치는 소식이 없어 본문이 통째로 비는 일이 생겼다)
   function setTile(next: string) {
     tile = tile === next ? "" : next
@@ -171,9 +171,6 @@ export function mountBriefing(
     root.querySelectorAll<HTMLInputElement>(".q").forEach((input) => {
       if (input !== document.activeElement) input.value = q
     })
-    all(".kws button").forEach((b) =>
-      b.classList.toggle("on", b.dataset.k === q)
-    )
     let total = 0
     all(".sec").forEach((section) => {
       let any = false
@@ -379,10 +376,7 @@ export function mountBriefing(
     else if (act === "jump")
       one("#sec-" + el.dataset.i)?.scrollIntoView({ behavior: behavior() })
     else if (act === "top") window.scrollTo({ top: 0, behavior: behavior() })
-    else if (act === "keyword") {
-      search(state.q === el.dataset.k ? "" : el.dataset.k || "")
-      window.scrollTo({ top: collapseAt(), behavior: behavior() })
-    } else if (act === "month-shift") {
+    else if (act === "month-shift") {
       const d = new Date(
         state.cal[0],
         state.cal[1] + Number(el.dataset.delta),

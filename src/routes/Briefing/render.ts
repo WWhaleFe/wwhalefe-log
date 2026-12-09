@@ -326,11 +326,9 @@ export function pageHTML(
               ? `<div class="kws"><span class="lab">오늘의 키워드</span>${d.keywords
                   .map(
                     (k) =>
-                      `<button class="${
-                        state.q === k.text ? "on" : ""
-                      }" data-k="${esc(k.text)}" data-act="keyword">${esc(
+                      `<span class="kw">${esc(
                         k.text
-                      )}<span class="mono">${k.n}</span></button>`
+                      )}<span class="mono">${k.n}</span></span>`
                   )
                   .join("")}</div>`
               : ""
