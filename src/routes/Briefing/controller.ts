@@ -397,9 +397,7 @@ export function mountBriefing(
   // 날짜 줄은 회전 띠(캐러셀)처럼 움직인다. 바뀌기 전 단추 자리를 재 두고, 새 줄을 그린 뒤
   // 모든 단추를 같은 거리만큼 되돌려 놓았다가 한꺼번에 제자리로 밀어 준다(줄이 한 덩어리로 움직임).
   // 줄 밖으로 나가는 옛 날짜는 복제본을 잠깐 붙여 같이 밀려 나가게 하고, 먹색 알약은 따로 옛 자리에서 새 자리로 간다.
-  // 움직임은 시계 용두를 돌릴 때처럼 한 칸씩 '딸깍' 걸리며 간다(칸마다 빠르게 출발해 단단히 멈춤).
-  // 가까운 날(1~3칸)은 칸 수만큼 또박또박, 먼 날은 거리의 로그만큼만(최대 9칸) 돌리되 처음엔 빠르게 돌다
-  // 끝으로 갈수록 칸 간격이 벌어지며 느려지고, 마지막 칸에서 살짝 넘쳤다 제자리에 걸린다.
+  // 가까운 날(1~3칸)은 실제 거리만큼, 먼 날은 거리의 로그만큼만(최대 9칸) 밀어 중간 날짜는 건너뛴다.
   type StripSnap = {
     pos: Map<string, DOMRect>
     els: Map<string, HTMLElement>
@@ -441,26 +439,17 @@ export function mountBriefing(
       ? dir * itemW * Math.min(Math.max(dist, 3), 4 + lg, 9)
       : prev.pos.get(common!.dataset.date!)!.left -
         common!.getBoundingClientRect().left
-    // 칸 수와 칸마다의 출발 시각: 먼 날은 감속 곡선(1-(1-t)^3)의 역으로 시각을 잡아 칸 간격이 점점 벌어진다
-    const n = Math.max(
-      1,
-      Math.round(
-        far
-          ? Math.min(Math.max(dist, 3), 4 + lg, 9)
-          : Math.max(dist, Math.round(Math.abs(dx) / itemW))
-      )
-    )
-    const duration = far ? Math.min(560 + 30 * n, 820) : 250 + 150 * n
-    const at = (k: number) => (far ? 1 - Math.pow(1 - k / n, 1 / 3) : k / n)
-    const TICK = "cubic-bezier(0.25, 0, 0, 1)" // 빠르게 출발해 단단히 멈춤(딸깍)
-    const LAST = "cubic-bezier(0.3, 1.45, 0.5, 1)" // 마지막 칸은 살짝 넘쳤다 걸림
-    const ticks = (frame: (p: number) => Keyframe): Keyframe[] =>
-      Array.from({ length: n + 1 }, (_, k) => ({
-        ...frame(k / n),
-        offset: at(k),
-        easing: k === n - 1 ? LAST : TICK,
-      }))
-    const easing = "linear"
+    // 끊김 없이 한 번에 미끄러진다. 가까운 날은 부드럽게 가속·감속, 먼 날은 빠르게 출발해 길게 감속하며 멈춘다
+    const duration = far
+      ? Math.min(600 + 40 * lg, 760)
+      : Math.min(380 + 60 * Math.max(dist, 1), 560)
+    const easing = far
+      ? "cubic-bezier(0.16, 1, 0.3, 1)"
+      : "cubic-bezier(0.4, 0, 0.2, 1)"
+    const ticks = (frame: (p: number) => Keyframe): Keyframe[] => [
+      frame(0),
+      frame(1),
+    ]
     const row = ticks((p) => ({ transform: `translateX(${dx * (1 - p)}px)` }))
     const anims: Animation[] = []
     const clones: HTMLElement[] = []
@@ -518,7 +507,7 @@ export function mountBriefing(
         on.animate(
           [
             { background: "transparent", boxShadow: "none", color: plain },
-            { color: plain, offset: at(Math.max(n - 1, 0)) },
+            { color: plain, offset: 0.6 },
             { background: "transparent", boxShadow: "none", color: inv },
           ],
           { duration, easing: "linear" }
@@ -534,7 +523,7 @@ export function mountBriefing(
       if (old && !far)
         anims.push(
           old.animate(
-            [{ color: inv }, { color: plain, offset: at(1) }, { color: plain }],
+            [{ color: inv }, { color: plain, offset: 0.4 }, { color: plain }],
             { duration, easing: "linear" }
           )
         )
