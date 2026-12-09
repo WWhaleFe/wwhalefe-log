@@ -302,7 +302,7 @@ export function pageHTML(
     state.date
   } (${wdl}) · ${d.time} 수집 · ${index.dates[state.src]?.[state.date] || 0}${
     m.unit
-  }</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span><button type="button" class="fchip" id="fchip" data-act="tile-clear" hidden></button></div>
+  }</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
       <div class="mini" id="mini">${miniHTML(index, d)}</div>
       <div class="grow">
         <div>

@@ -490,8 +490,7 @@ export const StyledRoot = styled.div`
     opacity: 0.6;
   }
   button.tile:focus-visible,
-  .mini button:focus-visible,
-  .fchip:focus-visible {
+  .mini button:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
@@ -515,27 +514,6 @@ export const StyledRoot = styled.div`
   }
   .mini button[aria-pressed="true"] em {
     color: inherit;
-  }
-  /* 거르는 중 표시: 머리가 접혀도(모바일 포함) 보이고, 누르면 해제된다 */
-  .fchip {
-    display: inline-flex;
-    align-items: center;
-    align-self: center;
-    flex: none;
-    margin-left: 0.125rem;
-    padding: 0.1875rem 0.625rem;
-    border: 0;
-    border-radius: var(--pill);
-    background: var(--pill-bg);
-    color: var(--pill-fg);
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .fchip[hidden] {
-    display: none;
   }
 
   .tile .k {
@@ -1226,6 +1204,33 @@ export const StyledRoot = styled.div`
   /* 칸 필터 중에는 소제목·안내·링크 목록을 감추고 걸린 소식만 남긴다 */
   &.tile-on .sections :is(h3.sub, h4.sub, .note, .lk) {
     display: none;
+  }
+  /* 걸린 소식이 없을 때 */
+  .sections > .empty {
+    display: grid;
+    justify-items: start;
+    gap: 0.75rem;
+    padding: 1.5rem;
+    border-radius: var(--r-xl);
+  }
+  .sections > .empty p {
+    margin: 0;
+    color: var(--t11);
+  }
+  .sections > .empty button {
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    padding: 0.375rem 0.875rem;
+    border: 0;
+    border-radius: var(--pill);
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    cursor: pointer;
+  }
+  /* 필터로 본문이 짧아져도 머리가 반쯤 접힌 채 멈추지 않게 본문 칸 높이를 화면 높이 이상으로 둔다 */
+  .layout > .mid {
+    min-height: 100vh;
   }
   details.more {
     margin-top: 1em;

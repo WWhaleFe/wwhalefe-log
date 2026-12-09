@@ -12,6 +12,9 @@ import {
 } from "src/libs/utils/viewTransition"
 import { barHTML, calHTML, optHTML, initialState, OPTS, STORE } from "./render"
 
+const esc = (v: string) =>
+  v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c))
+
 type Options = BriefingProps & {
   // 그 날짜 데이터를 받아 둔다(이미 받았으면 바로 끝난다)
   preload: (src: string, date: string) => Promise<boolean>
@@ -130,26 +133,37 @@ export function mountBriefing(
     if (kind === "s") return item.closest<HTMLElement>(".sec")?.dataset.i === v
     return (item.dataset.f || "").split(" ").includes(v)
   }
-  function setTile(next: string) {
-    tile = tile === next ? "" : next
+  function paintTile() {
     all('[data-act="tile"]').forEach((b) =>
       b.setAttribute("aria-pressed", String(!!tile && b.dataset.tile === tile))
     )
     all(".tiles").forEach((t) => t.classList.toggle("has-on", !!tile))
-    const chip = root.querySelector<HTMLButtonElement>("#fchip")
-    if (chip) {
-      const label = root.querySelector<HTMLElement>(
-        `.tiles [data-tile="${tile}"] .k`
-      )?.textContent
-      chip.hidden = !tile
-      chip.textContent = tile ? `${label || ""}만 보는 중 ×` : ""
-      chip.setAttribute("aria-label", `${label || ""} 필터 해제`)
-    }
     root.classList.toggle("tile-on", !!tile)
-    filter(state.q)
+  }
+  const tileLabel = () =>
+    root.querySelector<HTMLElement>(`.tiles [data-tile="${tile}"] .k`)
+      ?.textContent || ""
+  // 필터는 한 번에 하나만 건다. 칸을 고르면 검색·키워드를 비우고, 검색·키워드를 고르면 칸 필터를 푼다.
+  // (둘을 함께 걸면 겹치는 소식이 없어 본문이 통째로 비는 일이 생겼다)
+  function setTile(next: string) {
+    tile = tile === next ? "" : next
+    paintTile()
+    filter(tile ? "" : state.q)
     // 본문이 머리 아래로 지나가 있었다면 걸러진 목록의 첫머리로 올린다
     if (window.scrollY > collapseAt())
       window.scrollTo({ top: collapseAt(), behavior: behavior() })
+  }
+  function search(q: string) {
+    if (q.trim() && tile) {
+      tile = ""
+      paintTile()
+    }
+    filter(q)
+  }
+  function clearAll() {
+    tile = ""
+    paintTile()
+    filter("")
   }
   function filter(q: string) {
     state.q = q
@@ -160,6 +174,7 @@ export function mountBriefing(
     all(".kws button").forEach((b) =>
       b.classList.toggle("on", b.dataset.k === q)
     )
+    let total = 0
     all(".sec").forEach((section) => {
       let any = false
       section.querySelectorAll<HTMLElement>(".item").forEach((item) => {
@@ -168,6 +183,7 @@ export function mountBriefing(
           (!term || (item.textContent || "").toLowerCase().includes(term))
         item.classList.toggle("hide", !ok)
         any ||= ok
+        if (ok) total++
       })
       section
         .querySelectorAll<HTMLDetailsElement>("details.more")
@@ -179,6 +195,18 @@ export function mountBriefing(
         })
       section.classList.toggle("hide", (!!term || !!tile) && !any)
     })
+    // 걸린 소식이 하나도 없으면 빈 화면 대신 이유와 해제 단추를 보인다
+    const sections = root.querySelector<HTMLElement>(".sections")
+    let empty = root.querySelector<HTMLElement>(".sections > .empty")
+    if (sections && (term || tile) && !total) {
+      if (!empty) {
+        empty = document.createElement("div")
+        empty.className = "empty clay"
+        sections.prepend(empty)
+      }
+      const what = tile ? `‘${esc(tileLabel())}’에 해당하는` : `‘${esc(q.trim())}’가 들어간`
+      empty.innerHTML = `<p>${what} 소식이 없습니다.</p><button type="button" data-act="clear-all">필터 해제</button>`
+    } else empty?.remove()
     curSec = -1
     trackSection()
   }
@@ -287,7 +315,7 @@ export function mountBriefing(
     if (!el || !root.contains(el)) return
     const act = el.dataset.act
     if (event.type === "input") {
-      if (act === "filter") filter((el as HTMLInputElement).value)
+      if (act === "filter") search((el as HTMLInputElement).value)
       return
     }
     if (event.type === "change") {
@@ -307,12 +335,12 @@ export function mountBriefing(
         date = el.dataset.date || closestDate(index, src, state.date)
       if (date) void go(src, date)
     } else if (act === "tile") setTile(el.dataset.tile || "")
-    else if (act === "tile-clear") setTile(tile)
+    else if (act === "clear-all") clearAll()
     else if (act === "jump")
       one("#sec-" + el.dataset.i)?.scrollIntoView({ behavior: behavior() })
     else if (act === "top") window.scrollTo({ top: 0, behavior: behavior() })
     else if (act === "keyword") {
-      filter(state.q === el.dataset.k ? "" : el.dataset.k || "")
+      search(state.q === el.dataset.k ? "" : el.dataset.k || "")
       window.scrollTo({ top: collapseAt(), behavior: behavior() })
     } else if (act === "month-shift") {
       const d = new Date(
