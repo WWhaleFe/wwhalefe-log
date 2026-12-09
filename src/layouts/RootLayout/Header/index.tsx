@@ -2,6 +2,7 @@ import NavBar from "./NavBar"
 import Logo from "./Logo"
 import ThemeToggle from "./ThemeToggle"
 import PostViewToggle from "./PostViewToggle"
+import ModeToggle from "./ModeToggle"
 import styled from "@emotion/styled"
 import { useRouter } from "next/router"
 import { useEffect, useState } from "react"
@@ -31,8 +32,17 @@ const Header: React.FC<Props> = ({ fullWidth }) => {
         <div data-full-width={fullWidth} className="container">
           <Logo />
           <div className="nav">
+            <ViewSlot
+              data-visible={router.pathname === "/"}
+              aria-hidden={router.pathname !== "/"}
+              {...(router.pathname !== "/" ? { inert: "" } : {})}
+            >
+              <div>
+                <PostViewToggle />
+              </div>
+            </ViewSlot>
             <ThemeToggle />
-            {router.pathname === "/" && <PostViewToggle />}
+            <ModeToggle />
             <NavBar />
           </div>
         </div>
@@ -102,6 +112,41 @@ const StyledWrapper = styled.div`
       display: flex;
       gap: 0.5rem;
       align-items: center;
+    }
+  }
+`
+
+const ViewSlot = styled.div`
+  display: grid;
+  grid-template-columns: 1fr;
+  margin-right: 0;
+  opacity: 1;
+  transition: grid-template-columns 0.36s
+      ${({ theme }) => theme.variables.easing},
+    margin-right 0.36s ${({ theme }) => theme.variables.easing},
+    opacity 0.36s ${({ theme }) => theme.variables.easing};
+  > div {
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+  }
+  button {
+    transform: scale(1);
+    transition: transform 0.36s ${({ theme }) => theme.variables.easing};
+  }
+  &[data-visible="false"] {
+    grid-template-columns: 0fr;
+    margin-right: -0.5rem;
+    opacity: 0;
+    pointer-events: none;
+    button {
+      transform: scale(0.6);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    button {
+      transition: none;
     }
   }
 `

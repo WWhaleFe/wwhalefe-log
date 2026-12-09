@@ -1,0 +1,123 @@
+import styled from "@emotion/styled"
+import { useRouter } from "next/router"
+import { useEffect, useState } from "react"
+import { MdArticle, MdViewList } from "react-icons/md"
+import { navigateMode } from "src/libs/utils/viewTransition"
+
+export default function ModeToggle() {
+  const router = useRouter()
+  const briefing = router.asPath.startsWith("/briefing")
+  const [selected, setSelected] = useState(briefing)
+  const [pending, setPending] = useState(false)
+  useEffect(() => setSelected(briefing), [briefing])
+  const toggle = async () => {
+    if (pending) return
+    const next = !selected
+    setSelected(next)
+    setPending(true)
+    let url = "/"
+    if (next) {
+      url = "/briefing"
+      try {
+        const saved = sessionStorage.getItem("wwhalefe-briefing-last")
+        if (
+          saved &&
+          /^\/briefing\/[a-zA-Z0-9_-]+\/\d{4}-\d{2}-\d{2}$/.test(saved)
+        )
+          url = saved
+      } catch {}
+    }
+    try {
+      await navigateMode(url)
+    } catch {
+    } finally {
+      setPending(false)
+      setSelected(router.asPath.startsWith("/briefing"))
+    }
+  }
+  return (
+    <StyledToggle
+      type="button"
+      role="switch"
+      aria-label="브리핑 모드"
+      aria-checked={selected}
+      aria-busy={pending}
+      data-briefing={selected}
+      onClick={toggle}
+    >
+      <span className="thumb" aria-hidden />
+      <span className="label" data-on={!selected}>
+        <MdArticle className="ico" />
+        <span className="tx">Blog</span>
+      </span>
+      <span className="label" data-on={selected}>
+        <MdViewList className="ico" />
+        <span className="tx">Briefing</span>
+      </span>
+    </StyledToggle>
+  )
+}
+const StyledToggle = styled.button`
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 2.125rem;
+  padding: 3px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  ${({ theme }) => theme.surfaces.well}
+  .thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc((100% - 6px) / 2);
+    border-radius: 999px;
+    ${({ theme }) => theme.surfaces.activePill}
+    transform:translateX(0);
+    transition: transform 0.32s ${({ theme }) => theme.variables.easing};
+  }
+  &[data-briefing="true"] .thumb {
+    transform: translateX(100%);
+  }
+  .label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0 0.875rem;
+    font-size: 13px;
+    white-space: nowrap;
+    color: ${({ theme }) => theme.colors.gray11};
+  }
+  .label[data-on="true"] {
+    color: ${({ theme }) => (theme.scheme === "light" ? "#f4f5f6" : "#111214")};
+    font-weight: 600;
+  }
+  .ico {
+    display: none;
+    width: 15px;
+    height: 15px;
+  }
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.surfaces.focusRing};
+    outline-offset: 2px;
+  }
+  @media (max-width: 767px) {
+    .tx {
+      display: none;
+    }
+    .ico {
+      display: block;
+    }
+    .label {
+      padding: 0 0.625rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .thumb {
+      transition: none;
+    }
+  }
+`

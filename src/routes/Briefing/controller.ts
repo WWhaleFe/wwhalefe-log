@@ -1,0 +1,389 @@
+import Router from "next/router"
+import { BriefingProps } from "src/libs/briefing/types"
+import {
+  briefingURL,
+  closestDate,
+  koreaToday,
+  sourceDates,
+} from "src/libs/briefing/dates"
+import {
+  canAnimateTransition,
+  afterRouteRender,
+  TransitionDocument,
+} from "src/libs/utils/viewTransition"
+import { barHTML, calHTML, optHTML, initialState, OPTS, STORE } from "./render"
+
+type Options = BriefingProps & { navigate: (url: string) => Promise<boolean> }
+export function mountBriefing(
+  root: HTMLElement,
+  { index, doc, navigate }: Options
+) {
+  const state = initialState(doc, koreaToday())
+  const one = (s: string) => root.querySelector<HTMLElement>(s)!
+  const all = (s: string) => Array.from(root.querySelectorAll<HTMLElement>(s))
+  const reduced = () =>
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  const behavior = () => (reduced() ? ("auto" as const) : ("smooth" as const))
+  let disposed = false,
+    frame = 0,
+    H = 0,
+    HMIN = 56,
+    STACK = 136,
+    curSec = -1
+  let returnFocus: HTMLElement | null = null,
+    navigating = false
+  const collapseAt = () => Math.max(H - HMIN, 0)
+  function layoutHero() {
+    const hero = one("#hero"),
+      space = one("#heroSpace")
+    if (!hero || !space || !H) return
+    const shrink = Math.min(Math.max(window.scrollY, 0), collapseAt())
+    const p = collapseAt() ? shrink / collapseAt() : 0
+    hero.style.height = `${H - shrink}px`
+    space.style.height = `${shrink}px`
+    hero.style.setProperty("--p", p.toFixed(4))
+    hero.classList.toggle("past", p > 0.4)
+    // 투명해진 머리 안 링크가 키보드 포커스를 가져가지 않게 한다.
+    const grow = hero.querySelector<HTMLElement>(".grow")
+    grow?.toggleAttribute("inert", p > 0.4)
+    one("#veil").style.height = `${
+      hero.getBoundingClientRect().top + H - shrink - 4
+    }px`
+    root.dataset.collapse = String(collapseAt())
+  }
+  function measureHero() {
+    const hero = one("#hero")
+    if (!hero) return
+    hero.style.height = "auto"
+    hero.style.setProperty("--p", "0")
+    H = hero.offsetHeight
+    HMIN =
+      parseFloat(getComputedStyle(root).getPropertyValue("--hmin")) *
+        parseFloat(getComputedStyle(document.documentElement).fontSize) || 56
+    layoutHero()
+  }
+  function measureStack() {
+    const bar = one("#srcbar")
+    STACK = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight + 8
+    root.style.setProperty("--stack", `${STACK}px`)
+  }
+  function trackSection() {
+    const sections = all(".sec:not(.hide)")
+    if (!sections.length) {
+      one("#crumbName").textContent = ""
+      one("#crumbN").textContent = ""
+      all(".toc a").forEach((a) => a.classList.remove("on"))
+      return
+    }
+    let current = sections[0]
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top <= STACK + HMIN + 48)
+        current = section
+      else break
+    }
+    const i = Number(current.dataset.i)
+    if (curSec === i) return
+    curSec = i
+    all(".toc a").forEach((a) =>
+      a.classList.toggle("on", Number(a.dataset.i) === i)
+    )
+    const name = one("#crumbName")
+    name.textContent = doc.sections[i].name
+    one("#crumbN").textContent =
+      doc.sections[i].count + index.sources.find((s) => s.key === doc.key)!.unit
+    name.classList.remove("in")
+    void name.offsetWidth
+    name.classList.add("in")
+  }
+  function onScroll() {
+    if (frame) return
+    frame = requestAnimationFrame(() => {
+      frame = 0
+      const deep = window.scrollY > 500
+      root.classList.toggle("deep", deep)
+      all("#fab, .totop-in").forEach((el) => {
+        el.toggleAttribute("inert", !deep)
+        el.setAttribute("aria-hidden", String(!deep))
+      })
+      root.classList.toggle("scrolled", window.scrollY > 4)
+      layoutHero()
+      trackSection()
+    })
+  }
+  function resize() {
+    measureStack()
+    measureHero()
+    curSec = -1
+    onScroll()
+  }
+  function filter(q: string) {
+    state.q = q
+    const term = q.trim().toLowerCase()
+    root.querySelectorAll<HTMLInputElement>(".q").forEach((input) => {
+      if (input !== document.activeElement) input.value = q
+    })
+    all(".kws button").forEach((b) =>
+      b.classList.toggle("on", b.dataset.k === q)
+    )
+    all(".sec").forEach((section) => {
+      let any = false
+      section.querySelectorAll<HTMLElement>(".item").forEach((item) => {
+        const ok =
+          !term || (item.textContent || "").toLowerCase().includes(term)
+        item.classList.toggle("hide", !ok)
+        any ||= ok
+      })
+      section
+        .querySelectorAll<HTMLDetailsElement>("details.more")
+        .forEach((d) => {
+          if (term) d.open = !!d.querySelector(".item:not(.hide)")
+        })
+      section.classList.toggle("hide", !!term && !any)
+    })
+    curSec = -1
+    trackSection()
+  }
+  function drawCal() {
+    all(".calBody").forEach((el) => (el.innerHTML = calHTML(index, state)))
+  }
+  function drawOpt() {
+    all(".optBody").forEach((el) => (el.innerHTML = optHTML(state)))
+  }
+  function applyOpt(keep: boolean) {
+    const anchor = keep
+      ? all(".sections .item:not(.hide)").find(
+          (e) => e.getBoundingClientRect().bottom > innerHeight * 0.3
+        )
+      : undefined
+    const before = anchor?.getBoundingClientRect().top || 0
+    const html = document.documentElement
+    html.style.setProperty("--bf-fs", state.opt.fs + "px")
+    html.style.setProperty("--bf-lh", state.opt.lh)
+    html.style.setProperty("--bf-mw", state.opt.mw)
+    html.classList.toggle("bf-titles", state.opt.view === "titles")
+    html.classList.toggle("bf-no-kw", state.opt.kw === "off")
+    root.classList.toggle("titles", state.opt.view === "titles")
+    root.classList.toggle("no-kw", state.opt.kw === "off")
+    if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before)
+    curSec = -1
+    trackSection()
+  }
+  function closeSheet() {
+    const sheet = one("#sheet")
+    sheet.classList.remove("open")
+    sheet.setAttribute("aria-hidden", "true")
+    sheet.setAttribute("inert", "")
+    returnFocus?.focus({ preventScroll: true })
+  }
+  function openSheet(tab: string) {
+    const sheet = one("#sheet")
+    if (!sheet.classList.contains("open"))
+      returnFocus = document.activeElement as HTMLElement
+    state.sheet = tab
+    one("#sheetTabs").innerHTML = [
+      ["cal", "날짜"],
+      ["opt", "보기 설정"],
+    ]
+      .map(
+        ([k, l]) =>
+          `<button class="${
+            k === tab ? "on" : ""
+          }" data-act="sheet" data-tab="${k}" aria-pressed="${
+            k === tab
+          }">${l}</button>`
+      )
+      .join("")
+    one("#sheetBody").innerHTML =
+      tab === "cal"
+        ? `<div class="calBody">${calHTML(index, state)}</div>`
+        : `<div class="optBody">${optHTML(state)}</div>`
+    sheet.removeAttribute("inert")
+    sheet.classList.add("open")
+    sheet.setAttribute("aria-hidden", "false")
+    one(".panel").focus({ preventScroll: true })
+  }
+  async function go(src: string, date: string) {
+    if (navigating || (src === doc.key && date === doc.date)) {
+      closeSheet()
+      return
+    }
+    navigating = true
+    const collapsed = collapseAt() > 0 && window.scrollY >= collapseAt() - 2,
+      keepY = window.scrollY
+    closeSheet()
+    const update = async () => {
+      const completed = await navigate(briefingURL(src, date))
+      if (!completed) return
+      await afterRouteRender()
+      const next = document.querySelector<HTMLElement>(".bf")
+      const at = Number(next?.dataset.collapse) || 0
+      window.scrollTo(0, collapsed ? at : Math.min(keepY, at))
+      window.dispatchEvent(new Event("scroll"))
+      await afterRouteRender()
+    }
+    try {
+      if (canAnimateTransition()) {
+        document.documentElement.classList.add("briefingtx")
+        const transition = (document as TransitionDocument)
+          .startViewTransition!(update)
+        transition.ready.catch(() => {})
+        await transition.finished.catch(() => {})
+      } else await update()
+    } catch {
+      /* 취소된 라우트는 현재 화면을 유지한다. */
+    } finally {
+      document.documentElement.classList.remove("briefingtx")
+      navigating = false
+    }
+  }
+  function handle(event: Event) {
+    if (!(event.target instanceof Element)) return
+    const el = event.target.closest<HTMLElement>("[data-act]")
+    if (!el || !root.contains(el)) return
+    const act = el.dataset.act
+    if (event.type === "input") {
+      if (act === "filter") filter((el as HTMLInputElement).value)
+      return
+    }
+    if (event.type === "change") {
+      if (act === "year" || act === "month") {
+        state.cal[act === "year" ? 0 : 1] = Number(
+          (el as HTMLSelectElement).value
+        )
+        drawCal()
+      }
+      return
+    }
+    if (event.type !== "click") return
+    if (["filter", "year", "month"].includes(act || "")) return
+    event.preventDefault()
+    if (act === "go") {
+      const src = el.dataset.src || state.src,
+        date = el.dataset.date || closestDate(index, src, state.date)
+      if (date) void go(src, date)
+    } else if (act === "jump")
+      one("#sec-" + el.dataset.i)?.scrollIntoView({ behavior: behavior() })
+    else if (act === "top") window.scrollTo({ top: 0, behavior: behavior() })
+    else if (act === "keyword") {
+      filter(state.q === el.dataset.k ? "" : el.dataset.k || "")
+      window.scrollTo({ top: collapseAt(), behavior: behavior() })
+    } else if (act === "month-shift") {
+      const d = new Date(
+        state.cal[0],
+        state.cal[1] + Number(el.dataset.delta),
+        1
+      )
+      state.cal = [d.getFullYear(), d.getMonth()]
+      drawCal()
+    } else if (act === "cycle") {
+      const key = el.dataset.k!,
+        o = OPTS[key]
+      state.opt[key] =
+        o.vals[(o.vals.indexOf(state.opt[key]) + 1) % o.vals.length]
+      try {
+        localStorage.setItem(STORE, JSON.stringify(state.opt))
+      } catch {}
+      all(`.tog[data-k="${key}"]`).forEach((t) => {
+        const i = o.vals.indexOf(state.opt[key])
+        t.style.setProperty("--i", String(i))
+        t.querySelectorAll(".l").forEach((l, j) =>
+          l.classList.toggle("on", j === i)
+        )
+        t.setAttribute(
+          "aria-label",
+          `${o.label}: ${o.names[i]}. 누르면 다음 값`
+        )
+      })
+      applyOpt(true)
+    } else if (act === "reset") {
+      Object.entries(OPTS).forEach(([k, o]) => (state.opt[k] = o.def))
+      try {
+        localStorage.removeItem(STORE)
+      } catch {}
+      drawOpt()
+      applyOpt(true)
+    } else if (act === "sheet") openSheet(el.dataset.tab || "cal")
+    else if (act === "close") closeSheet()
+  }
+  function keydown(event: KeyboardEvent) {
+    if (!one("#sheet").classList.contains("open")) return
+    if (event.key === "Escape") {
+      event.preventDefault()
+      closeSheet()
+    }
+    if (event.key === "Tab") {
+      const focusable = all(
+        ".panel button:not(:disabled), .panel select, .panel [href]"
+      )
+      const first = focusable[0],
+        last = focusable[focusable.length - 1]
+      if (
+        event.shiftKey &&
+        (document.activeElement === first ||
+          document.activeElement === one(".panel"))
+      ) {
+        event.preventDefault()
+        last?.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+  }
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE) || "{}")
+    Object.entries(OPTS).forEach(([k, o]) => {
+      if (o.vals.includes(saved?.[k])) state.opt[k] = saved[k]
+    })
+  } catch {}
+  one("#srcbar").innerHTML = barHTML(index, state)
+  one("#sheet").setAttribute("inert", "")
+  measureStack()
+  measureHero()
+  drawOpt()
+  applyOpt(false)
+  onScroll()
+  try {
+    sessionStorage.setItem(
+      "wwhalefe-briefing-last",
+      briefingURL(doc.key, doc.date)
+    )
+  } catch {}
+  const dates = sourceDates(index, doc.key),
+    at = dates.indexOf(doc.date)
+  const prefetch = [dates[at - 1], dates[at + 1]]
+    .filter(Boolean)
+    .map((date) => briefingURL(doc.key, date))
+  index.sources.forEach((s) => {
+    if (
+      s.key !== doc.key &&
+      Object.prototype.hasOwnProperty.call(index.dates[s.key] || {}, doc.date)
+    )
+      prefetch.push(briefingURL(s.key, doc.date))
+  })
+  prefetch.forEach((url) => void Router.prefetch(url).catch(() => {}))
+  root.addEventListener("click", handle)
+  root.addEventListener("input", handle)
+  root.addEventListener("change", handle)
+  root.addEventListener("keydown", keydown)
+  window.addEventListener("scroll", onScroll, { passive: true })
+  window.addEventListener("resize", resize)
+  const observer = new ResizeObserver(() => {
+    if (!disposed) resize()
+  })
+  observer.observe(one("#srcbar"))
+  document.fonts?.ready.then(() => {
+    if (!disposed) resize()
+  })
+  return () => {
+    disposed = true
+    cancelAnimationFrame(frame)
+    observer.disconnect()
+    root.removeEventListener("click", handle)
+    root.removeEventListener("input", handle)
+    root.removeEventListener("change", handle)
+    root.removeEventListener("keydown", keydown)
+    window.removeEventListener("scroll", onScroll)
+    window.removeEventListener("resize", resize)
+  }
+}

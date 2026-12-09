@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { useRouter } from "next/router"
 import { useEffect, useState } from "react"
 import { CONFIG } from "site.config"
 import styled from "@emotion/styled"
@@ -7,6 +8,7 @@ import { handleLinkClick } from "src/libs/utils/viewTransition"
 const SCROLL_TOP_THRESHOLD = 8
 
 const Logo = () => {
+  const router = useRouter()
   const [isAtTop, setIsAtTop] = useState(true)
 
   useEffect(() => {
@@ -26,6 +28,9 @@ const Logo = () => {
     >
       <span className="mark" aria-hidden />
       {CONFIG.blog.title}
+      {router.asPath.startsWith("/briefing") && (
+        <span className="sub">/ briefing</span>
+      )}
     </StyledWrapper>
   )
 }
@@ -42,6 +47,19 @@ const StyledWrapper = styled(Link)`
   letter-spacing: -0.01em;
   color: ${({ theme }) => theme.colors.gray12};
   transition: font-size 0.2s ${({ theme }) => theme.variables.easing};
+
+  .sub {
+    font-family: ui-monospace, "SF Mono", monospace;
+    font-size: 13px;
+    font-weight: 400;
+    color: ${({ theme }) => theme.colors.gray11};
+    white-space: nowrap;
+  }
+  @media (max-width: 767px) {
+    .sub {
+      display: none;
+    }
+  }
 
   /* 로고 앞 라임 표시등: 사이트 전체에서 라임은 이 점과 개수 배지에만 쓴다 */
   .mark {

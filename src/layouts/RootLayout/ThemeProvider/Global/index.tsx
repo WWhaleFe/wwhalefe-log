@@ -12,6 +12,127 @@ export const Global = () => {
   return (
     <_Global
       styles={css`
+        html.bf-titles .bf .item :is(.body, .fields, .notes, .orig) {
+          display: none;
+        }
+        html.bf-titles .bf .item {
+          padding: 0.75em 1.25em;
+          margin-top: 0.5rem;
+        }
+        html.bf-no-kw .bf .sections :is(em.kw, em.hot) {
+          font-weight: inherit;
+          color: inherit;
+          background: none;
+          border: 0;
+        }
+        html.bf-no-kw .bf .legend .off {
+          display: inline;
+        }
+        html.bf-no-kw .bf .legend > span:not(.off) {
+          opacity: 0.55;
+        }
+        html.briefingtx::view-transition-old(root),
+        html.briefingtx::view-transition-new(root) {
+          animation: none;
+        }
+        html:not(.modetx)::view-transition-old(brief-body) {
+          animation: 0.18s ${SPRING_EASING} both bf-vt-out;
+        }
+        html:not(.modetx)::view-transition-new(brief-body) {
+          animation: 0.32s ${SPRING_EASING} 0.06s both bf-vt-in;
+        }
+        ::view-transition-group(brief-hero) {
+          animation-duration: 0.3s;
+          animation-timing-function: ${SPRING_EASING};
+        }
+        @keyframes bf-vt-out {
+          to {
+            opacity: 0;
+            transform: translateY(-6px);
+          }
+        }
+        @keyframes bf-vt-in {
+          from {
+            opacity: 0;
+            transform: translateY(10px);
+          }
+        }
+        html.modetx [data-main-col],
+        html.modetx .bf .mid {
+          view-transition-name: main-col;
+        }
+        html.modetx .bf .lt {
+          view-transition-name: sidebar-left;
+        }
+        html.modetx .bf .rt {
+          view-transition-name: sidebar-right;
+        }
+        html.modetx .bf :is(.srcbar, .hero, .layout) {
+          view-transition-name: none;
+        }
+        html.modetx [style*="view-transition"],
+        html.modetx [data-post-box],
+        html.modetx [data-post-part],
+        html.modetx [data-text-list],
+        html.modetx article[data-post-id],
+        html.modetx [data-post-id] *,
+        html.modetx [data-post-box] *,
+        html.modetx [data-text-list] *,
+        html.modetx .rt * {
+          view-transition-name: none !important;
+        }
+        html.modetx::view-transition-old(site-header) {
+          display: none;
+        }
+        html.modetx::view-transition-new(site-header) {
+          animation: none;
+        }
+        html.modetx::view-transition-group(sidebar-left),
+        html.modetx::view-transition-group(sidebar-right),
+        html.modetx::view-transition-group(main-col) {
+          animation-duration: 0.5s;
+          animation-timing-function: ${SPRING_EASING};
+        }
+        html.modetx::view-transition-old(sidebar-left),
+        html.modetx::view-transition-old(sidebar-right),
+        html.modetx::view-transition-old(main-col) {
+          animation: 0.25s ${SPRING_EASING} both bf-tx-fade-out;
+          height: 100%;
+          object-fit: none;
+          object-position: top;
+        }
+        html.modetx::view-transition-new(sidebar-left),
+        html.modetx::view-transition-new(sidebar-right),
+        html.modetx::view-transition-new(main-col) {
+          animation: 0.4s ${SPRING_EASING} 0.1s both bf-tx-fade-in;
+          height: 100%;
+          object-fit: none;
+          object-position: top;
+        }
+        html.modetx::view-transition-old(root) {
+          animation: 0.2s ${SPRING_EASING} both bf-tx-fade-out;
+        }
+        html.modetx::view-transition-new(root) {
+          animation: 0.36s ${SPRING_EASING} 0.12s both bf-tx-fade-in;
+        }
+        @keyframes bf-tx-fade-out {
+          to {
+            opacity: 0;
+          }
+        }
+        @keyframes bf-tx-fade-in {
+          from {
+            opacity: 0;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          ::view-transition-group(*),
+          ::view-transition-old(*),
+          ::view-transition-new(*) {
+            animation: none !important;
+          }
+        }
+
         body {
           margin: 0;
           padding: 0;

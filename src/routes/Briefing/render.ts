@@ -1,0 +1,498 @@
+import {
+  BriefingIndex,
+  BriefingDoc,
+  BriefingSource,
+  BriefingBlock,
+  BriefingCard,
+  BriefingLink,
+} from "src/libs/briefing/types"
+import { sourceDates, closestDate } from "src/libs/briefing/dates"
+export type BriefingState = {
+  src: string
+  date: string
+  q: string
+  cal: [number, number]
+  sheet: string
+  today: string
+  opt: Record<string, string>
+}
+export const STORE = "wwhalefe-briefing-view"
+export const WD = ["일", "월", "화", "수", "목", "금", "토"]
+export const esc = (s: unknown) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[
+        c
+      ]!)
+  )
+const host = (u: string) => {
+  try {
+    return new URL(u).hostname.replace(/^www\./, "")
+  } catch {
+    return ""
+  }
+}
+export const isoOf = (y: number, m: number, d: number) =>
+  `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`
+export const OPTS: Record<
+  string,
+  {
+    label: string
+    vals: string[]
+    names: string[]
+    cls?: string[]
+    def: string
+  }
+> = {
+  fs: {
+    label: "글자 크기",
+    vals: ["15", "17", "19", "21"],
+    names: ["가", "가", "가", "가"],
+    cls: ["f1", "", "f3", "f4"],
+    def: "17",
+  },
+  lh: {
+    label: "줄 간격",
+    vals: ["1.65", "1.8", "2"],
+    names: ["좁게", "보통", "넓게"],
+    def: "1.8",
+  },
+  mw: {
+    label: "글 폭",
+    vals: ["36em", "44em", "60em"],
+    names: ["좁게", "보통", "넓게"],
+    def: "44em",
+  },
+  view: {
+    label: "보기",
+    vals: ["full", "titles"],
+    names: ["자세히", "제목만"],
+    def: "full",
+  },
+  kw: {
+    label: "키워드 강조",
+    vals: ["on", "off"],
+    names: ["켜기", "끄기"],
+    def: "on",
+  },
+}
+export const ICON_L =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'
+export const ICON_R =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>'
+export const ICON_TODAY =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>'
+export const ICON_CAL =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
+export const ICON_OPT =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'
+export const svgUp =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'
+
+export function tone(k?: string) {
+  if (!k) return ""
+  if (/긴급|장애|유발|진행 중|조사/.test(k)) return "red"
+  if (/보안|완화|지원 종료/.test(k)) return "amber"
+  if (/해결/.test(k)) return "green"
+  return ""
+}
+export function linksHTML(ls?: BriefingLink[]) {
+  if (!ls || !ls.length) return ""
+  const long = ls.some((l) => l.text.length > 22)
+  return `<div class="srcl${long ? " long" : ""}"><span class="lab">출처 ${
+    ls.length
+  }</span>${ls
+    .map(
+      (l) =>
+        `<a href="${esc(
+          l.url
+        )}" target="_blank" rel="noopener noreferrer" title="${esc(
+          l.text
+        )}"><span>${esc(l.text)}</span>${
+          long ? `<span class="host">${esc(host(l.url))}</span>` : ""
+        }</a>`
+    )
+    .join("")}</div>`
+}
+
+export function cardHTML(b: BriefingCard, counter = { n: 0 }) {
+  const t = tone(b.kind),
+    no = String(++counter.n).padStart(2, "0")
+  const top = [
+    `<span class="no">${no}</span>`,
+    b.kind
+      ? `<span class="kind ${
+          t === "red" ? "red" : ""
+        }"><span class="dot ${t}"></span>${esc(b.kind)}</span>`
+      : "",
+    b.svc ? `<span class="svc mono">${esc(b.svc)}</span>` : "",
+    b.date ? `<span class="date mono">${esc(b.date)}</span>` : "",
+  ].join("")
+  const fields = b.fields.length
+    ? `<dl class="fields">${b.fields
+        .map(
+          ([k, v]) =>
+            `<div style="display:contents" class="${
+              /대응|해결 내용/.test(k) ? "fix" : ""
+            }"><dt>${esc(k)}</dt><dd>${v}</dd></div>`
+        )
+        .join("")}</dl>`
+    : ""
+  const notes = b.notes.length
+    ? `<ul class="notes">${b.notes.map((n) => `<li>${n}</li>`).join("")}</ul>`
+    : ""
+  const onlyNo = !b.kind && !b.svc && !b.date
+  return `<article class="item" ${t ? `data-tone="${t}"` : ""}><div class="top${
+    onlyNo ? " only-no" : ""
+  }">${top}</div><h3>${b.title}</h3>${
+    b.orig ? `<p class="orig">${esc(b.orig)}</p>` : ""
+  }${b.body ? `<p class="body">${b.body}</p>` : ""}${fields}${notes}${linksHTML(
+    b.links
+  )}</article>`
+}
+export function blocksHTML(bs: BriefingBlock[], counter = { n: 0 }) {
+  let h = ""
+  let run: string[] = []
+  const flush = () => {
+    if (run.length) {
+      h += `<ul class="lk">${run.join("")}</ul>`
+      run = []
+    }
+  }
+  for (const b of bs) {
+    if (b.t === "link") {
+      run.push(
+        `<li><a href="${esc(
+          b.url
+        )}" target="_blank" rel="noopener noreferrer">${esc(
+          b.text
+        )}</a><span class="mono">${esc(b.src || host(b.url))}</span></li>`
+      )
+      continue
+    }
+    flush()
+    if (b.t === "card") h += cardHTML(b, counter)
+    else if (b.t === "sub")
+      h += b.minor
+        ? `<h4 class="sub">${esc(b.text)}</h4>`
+        : `<h3 class="sub">${esc(b.text)}</h3>`
+    else if (b.t === "note") h += `<p class="note">${b.html}</p>`
+    else if (b.t === "details")
+      h += `<details class="more"><summary>${esc(
+        b.summary
+      )}</summary><div class="in well">${blocksHTML(
+        b.blocks,
+        counter
+      )}</div></details>`
+  }
+  flush()
+  return h
+}
+
+export function tilesHTML(index: BriefingIndex, d: BriefingDoc) {
+  if (
+    index.sources.find((s) => s.key === d.key)!.tiles !== "summary" ||
+    !d.summary.length
+  )
+    return d.sections
+      .map(
+        (s, i) =>
+          `<button class="tile" data-act="jump" data-i="${i}"><div class="k">${esc(
+            s.name
+          )}</div><div class="n">${s.count}<small>${
+            index.sources.find((s) => s.key === d.key)!.unit
+          }</small></div></button>`
+      )
+      .join("")
+  return d.summary
+    .map(
+      (x) =>
+        `<div class="tile ${x.alert ? "alert" : ""}"><div class="k">${
+          x.alert ? '<span class="dot red"></span>' : ""
+        }${esc(x.label)}</div><div class="n">${
+          x.n
+        }<small>건</small></div></div>`
+    )
+    .join("")
+}
+export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
+  const list =
+    index.sources.find((s) => s.key === d.key)!.tiles !== "summary" ||
+    !d.summary.length
+      ? d.sections.map((s) => ({ label: s.name, n: s.count, alert: false }))
+      : d.summary.slice(0, 5)
+  return list
+    .map(
+      (x, i) =>
+        `<span class="${x.alert ? "alert" : ""} ${i > 3 ? "opt-c" : ""}">${esc(
+          x.label
+        )}<em>${x.n}</em></span>`
+    )
+    .join("")
+}
+export function tocHTML(d: BriefingDoc) {
+  return d.sections
+    .map(
+      (s, i) =>
+        `<a href="#sec-${i}" data-i="${i}" data-act="jump"><span>${esc(
+          s.name
+        )}</span><span class="mono">${s.count}</span></a>`
+    )
+    .join("")
+}
+export function searchHTML(
+  m: BriefingSource,
+  id: string,
+  state: BriefingState
+) {
+  return `<label class="search well"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input class="q" id="${id}" aria-label="${esc(
+    m.tab
+  )}에서 찾기" placeholder="${esc(m.tab)}에서 찾기" value="${esc(
+    state.q
+  )}" data-act="filter"></label>`
+}
+
+export function pageHTML(
+  index: BriefingIndex,
+  d: BriefingDoc,
+  state: BriefingState
+) {
+  const m = index.sources.find((s) => s.key === d.key)!
+  const wdl = WD[new Date(state.date + "T00:00").getDay()]
+  const legend = `<div class="legend"><span><em class="kw">키워드</em> 강조</span><span class="lg-id"><em class="kw id">${
+    m.risk ? "KB·CVE·수치" : "금액·비율·인원"
+  }</em></span>${
+    !m.risk
+      ? ""
+      : `<span><em class="hot">빨간 글씨</em> 위험 신호</span><span class="lg-tone"><span class="dot red"></span>장애·긴급</span><span class="lg-tone"><span class="dot amber"></span>보안·주의</span><span class="lg-tone"><span class="dot green"></span>해결</span>`
+  }<span class="off">키워드 강조 꺼짐</span></div>`
+  const secs = d.sections
+    .map(
+      (s, i) => `<section class="sec clay" id="sec-${i}" data-i="${i}">
+      <h2><span>${esc(s.name)}</span><span class="mono">${s.count}${
+        m.unit
+      }</span></h2>${blocksHTML(s.blocks)}</section>`
+    )
+    .join("")
+  return `
+    <div class="hero barsurf" id="hero">
+      <div class="row"><h1>${esc(
+        m.title
+      )}</h1><span class="swap"><span class="when mono">${
+    state.date
+  } (${wdl}) · ${d.time} 수집 · ${index.dates[state.src]?.[state.date] || 0}${
+    m.unit
+  }</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
+      <div class="mini" aria-hidden="true">${miniHTML(index, d)}</div>
+      <div class="grow">
+        <div>
+          <div class="when when-m mono">${state.date} (${wdl}) · ${
+    d.time
+  } 수집 · ${index.dates[state.src]?.[state.date] || 0}${
+    m.unit
+  }</div><div class="intro">${d.intro.map((t) => `<p>${t}</p>`).join("")}</div>
+          ${
+            d.keywords.length
+              ? `<div class="kws"><span class="lab">오늘의 키워드</span>${d.keywords
+                  .map(
+                    (k) =>
+                      `<button class="${
+                        state.q === k.text ? "on" : ""
+                      }" data-k="${esc(k.text)}" data-act="keyword">${esc(
+                        k.text
+                      )}<span class="mono">${k.n}</span></button>`
+                  )
+                  .join("")}</div>`
+              : ""
+          }
+          ${legend}
+        </div>
+        <div class="tiles">${tilesHTML(index, d)}</div>
+      </div>
+    </div>
+    <div class="hero-space" id="heroSpace"></div>
+    <div class="layout">
+      ${leftHTML(index, d, state)}
+      <div class="mid">
+        <div class="m-tools"><div class="m-acts"><button class="mbtn" data-act="sheet" data-tab="cal">${ICON_CAL}날짜 고르기</button><button class="mbtn" data-act="sheet" data-tab="opt">${ICON_OPT}보기 설정</button></div>${searchHTML(
+    m,
+    "qm",
+    state
+  )}<nav class="toc" aria-label="목차">${tocHTML(d)}</nav></div>
+        <div class="sections">${secs}</div>
+      </div>
+      ${rightHTML(index, d, state)}
+    </div>`
+}
+
+export function barHTML(index: BriefingIndex, state: BriefingState) {
+  const { src, date, today } = state
+  const tabs = index.sources
+    .map((s) => {
+      const target = closestDate(index, s.key, date)
+      const has = Object.prototype.hasOwnProperty.call(
+        index.dates[s.key] || {},
+        date
+      )
+      return `<button role="tab" class="${src === s.key ? "on" : ""} ${
+        has ? "" : "none"
+      }" aria-selected="${src === s.key}" ${
+        target
+          ? `data-act="go" data-src="${esc(s.key)}" data-date="${target}"`
+          : "disabled"
+      }>${esc(s.tab)}<span class="c">${
+        index.dates[s.key]?.[date] || 0
+      }</span></button>`
+    })
+    .join("")
+  const dates = sourceDates(index, src),
+    at = dates.indexOf(date)
+  const end = Math.min(dates.length, Math.max(at + 4, 7))
+  const nearStart = Math.max(0, Math.min(at - 1, dates.length - 3))
+  const near = new Set(dates.slice(nearStart, nearStart + 3))
+  const buttons = dates
+    .slice(Math.max(0, end - 7), end)
+    .map(
+      (d) =>
+        `<button class="${d === date ? "on" : ""} ${
+          d === today ? "today" : ""
+        } ${near.has(d) ? "" : "old"}" ${
+          d === date ? 'aria-current="date"' : ""
+        } data-act="go" data-date="${d}" aria-label="${d}${
+          d === today ? " 오늘" : ""
+        }">${d.slice(5)} <span class="wd">${
+          d === today ? "오늘" : WD[new Date(d + "T00:00").getDay()]
+        }</span></button>`
+    )
+    .join("")
+  const arrow = (
+    d: string | undefined,
+    cls: string,
+    icon: string,
+    label: string
+  ) =>
+    `<button class="dnav ${cls}" ${
+      d
+        ? `data-act="go" data-date="${d}" aria-label="${label} ${d}"`
+        : `disabled aria-label="${label} 없음"`
+    }>${icon}</button>`
+  return `<div class="seg well srcs" role="tablist" aria-label="브리핑 종류" style="--cols:${
+    index.sources.length <= 4
+      ? index.sources.length
+      : Math.ceil(index.sources.length / 2)
+  }">${tabs}</div><div class="datenav">${arrow(
+    dates[at - 1],
+    "prev",
+    ICON_L,
+    "이전 날"
+  )}<div class="seg well dates">${buttons}</div>${arrow(
+    dates[at + 1],
+    "next",
+    ICON_R,
+    "다음 날"
+  )}<button class="todaybtn" ${
+    date === today || !dates.includes(today)
+      ? "disabled"
+      : `data-act="go" data-date="${today}"`
+  } aria-label="오늘 ${today} 브리핑">${ICON_TODAY}오늘</button></div>`
+}
+
+export function calHTML(index: BriefingIndex, state: BriefingState) {
+  const [y, m] = state.cal
+  const years = [
+    ...new Set([
+      y,
+      ...sourceDates(index, state.src).map((d) => +d.slice(0, 4)),
+    ]),
+  ].sort()
+  let cells = WD.map(
+    (w, i) => `<span class="wd ${i === 0 ? "sun" : ""}">${w}</span>`
+  ).join("")
+  for (let i = 0; i < new Date(y, m, 1).getDay(); i++) cells += "<span></span>"
+  for (let day = 1; day <= new Date(y, m + 1, 0).getDate(); day++) {
+    const d = isoOf(y, m, day),
+      has = Object.prototype.hasOwnProperty.call(
+        index.dates[state.src] || {},
+        d
+      )
+    cells += `<button class="${has ? "has" : ""} ${
+      d === state.date ? "on" : ""
+    } ${d === state.today ? "today" : ""}" ${
+      has
+        ? `data-act="go" data-date="${d}" aria-label="${d} 브리핑 보기"`
+        : "disabled"
+    }>${day}</button>`
+  }
+  return `<div class="cal-h"><select aria-label="연도" data-act="year">${years
+    .map(
+      (v) => `<option value="${v}" ${v === y ? "selected" : ""}>${v}년</option>`
+    )
+    .join("")}</select><select aria-label="월" data-act="month">${Array.from(
+    { length: 12 },
+    (_, i) =>
+      `<option value="${i}" ${i === m ? "selected" : ""}>${i + 1}월</option>`
+  ).join(
+    ""
+  )}</select><span class="sp"></span><button aria-label="이전 달" data-act="month-shift" data-delta="-1">‹</button><button aria-label="다음 달" data-act="month-shift" data-delta="1">›</button></div><div class="cal">${cells}</div><p class="cal-note">점이 있는 날에 수집본이 있습니다</p>`
+}
+export function togHTML(k: string, state: BriefingState) {
+  const o = OPTS[k],
+    i = o.vals.indexOf(state.opt[k])
+  return `<div class="opt"><span>${
+    o.label
+  }</span><button class="tog" data-act="cycle" data-k="${k}" style="--n:${
+    o.vals.length
+  };--i:${i}" aria-label="${o.label}: ${o.names[i]}${
+    k === "fs" ? " (" + state.opt[k] + "px)" : ""
+  }. 누르면 다음 값"><span class="thumb"></span>${o.names
+    .map(
+      (nm, j) =>
+        `<span class="l ${o.cls?.[j] || ""} ${
+          j === i ? "on" : ""
+        }">${nm}</span>`
+    )
+    .join("")}</button></div>`
+}
+export const optHTML = (state: BriefingState) =>
+  Object.keys(OPTS)
+    .map((k) => togHTML(k, state))
+    .join("") +
+  '<p class="saved"><span>이 브라우저에 자동 저장됨</span><button data-act="reset">기본값</button></p>'
+export const leftHTML = (
+  index: BriefingIndex,
+  doc: BriefingDoc,
+  state: BriefingState
+) =>
+  `<aside class="lt"><div class="card clay"><button class="totop-in" data-act="top">${svgUp}맨 위로</button>${searchHTML(
+    index.sources.find((s) => s.key === doc.key)!,
+    "q",
+    state
+  )}<nav class="toc" aria-label="목차">${tocHTML(doc)}</nav></div></aside>`
+export const rightHTML = (
+  index: BriefingIndex,
+  doc: BriefingDoc,
+  state: BriefingState
+) =>
+  `<aside class="rt"><div class="card clay"><h4>날짜 고르기</h4><div class="calBody">${calHTML(
+    index,
+    state
+  )}</div></div><div class="card clay"><h4>보기 설정</h4><div class="optBody">${optHTML(
+    state
+  )}</div></div></aside>`
+export const fabHTML = () =>
+  `<button aria-label="날짜 고르기" data-act="sheet" data-tab="cal">${ICON_CAL}</button><button aria-label="보기 설정" data-act="sheet" data-tab="opt">${ICON_OPT}</button><button aria-label="맨 위로" data-act="top">${svgUp}</button>`
+export const sheetHTML = () =>
+  `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true" aria-label="날짜와 보기 설정" tabindex="-1"><div class="grab"></div><div class="seg well tabs" id="sheetTabs"></div><div id="sheetBody"></div><button class="mbtn" data-act="close">닫기</button></div>`
+export function initialState(doc: BriefingDoc, today: string): BriefingState {
+  const d = new Date(doc.date + "T00:00")
+  return {
+    src: doc.key,
+    date: doc.date,
+    q: "",
+    cal: [d.getFullYear(), d.getMonth()],
+    sheet: "cal",
+    today,
+    opt: Object.fromEntries(Object.entries(OPTS).map(([k, o]) => [k, o.def])),
+  }
+}

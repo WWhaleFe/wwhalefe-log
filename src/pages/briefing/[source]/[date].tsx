@@ -1,0 +1,74 @@
+import { GetStaticPaths, GetStaticProps } from "next"
+import { CONFIG } from "site.config"
+import MetaConfig from "src/components/MetaConfig"
+import { getBriefingIndex, getBriefingDoc } from "src/libs/briefing/data"
+import { briefingURL, koreaToday, latestDate } from "src/libs/briefing/dates"
+import { BriefingProps } from "src/libs/briefing/types"
+import Briefing from "src/routes/Briefing"
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const index = await getBriefingIndex()
+  return {
+    paths: index
+      ? index.sources.flatMap(({ key }) => {
+          const date = latestDate(index, key)
+          return date ? [{ params: { source: key, date } }] : []
+        })
+      : [],
+    fallback: "blocking",
+  }
+}
+export const getStaticProps: GetStaticProps<
+  BriefingProps & { today: string }
+> = async ({ params }) => {
+  const source = String(params?.source || "")
+  const date = String(params?.date || "")
+  const [index, doc] = await Promise.all([
+    getBriefingIndex(),
+    getBriefingDoc(source, date),
+  ])
+  if (
+    !index ||
+    !index.sources.some((s) => s.key === source) ||
+    !doc ||
+    doc.key !== source ||
+    doc.date !== date
+  )
+    return { notFound: true, revalidate: 600 }
+  return {
+    props: { index, doc, today: koreaToday() },
+    revalidate:
+      date === latestDate(index, source) || date === koreaToday() ? 600 : 86400,
+  }
+}
+
+export default function BriefingPage(props: BriefingProps & { today: string }) {
+  const { index, doc } = props
+  const source = index.sources.find((s) => s.key === doc.key)!
+  const description = (doc.intro[0] || "")
+    .split(/\r?\n/)[0]
+    .replace(/<[^>]*>/g, "")
+    .replace(
+      /&(?:amp|lt|gt|quot|#39|nbsp);/g,
+      (s) =>
+        ({
+          "&amp;": "&",
+          "&lt;": "<",
+          "&gt;": ">",
+          "&quot;": '"',
+          "&#39;": "'",
+          "&nbsp;": " ",
+        }[s] || s)
+    )
+  return (
+    <>
+      <MetaConfig
+        title={`${source.title} ${doc.date} - ${CONFIG.blog.title}`}
+        description={description}
+        type="website"
+        url={`${CONFIG.link}${briefingURL(doc.key, doc.date)}`}
+      />
+      <Briefing key={`${doc.key}/${doc.date}`} {...props} />
+    </>
+  )
+}
