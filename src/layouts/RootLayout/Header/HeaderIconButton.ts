@@ -14,6 +14,12 @@ const HeaderIconButton = styled.button`
   ${({ theme }) => theme.surfaces.claySoft}
   cursor: pointer;
 
+  /* 아주 좁은 화면(320px 대)에서 헤더 판을 넘지 않게 조금 줄인다 */
+  @media (max-width: 340px) {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
   :focus-visible {
     outline: 2px solid ${({ theme }) => theme.surfaces.focusRing};
   }

@@ -38,6 +38,9 @@ const StyledWrapper = styled.div`
     li {
       display: block;
       margin-left: 0.25rem;
+      @media (max-width: 340px) {
+        margin-left: 0;
+      }
       a {
         display: block;
         padding: 0.3125rem 0.875rem;
@@ -57,6 +60,10 @@ const StyledWrapper = styled.div`
           display: flex;
           width: 2rem;
           height: 2rem;
+          @media (max-width: 340px) {
+            width: 1.75rem;
+            height: 1.75rem;
+          }
           padding: 0;
           justify-content: center;
           align-items: center;

@@ -112,8 +112,15 @@ const StyledToggle = styled.button`
     .ico {
       display: block;
     }
+    height: 2rem;
     .label {
-      padding: 0 0.625rem;
+      padding: 0 0.5rem;
+    }
+  }
+  @media (max-width: 340px) {
+    height: 1.875rem;
+    .label {
+      padding: 0 0.375rem;
     }
   }
   @media (prefers-reduced-motion: reduce) {

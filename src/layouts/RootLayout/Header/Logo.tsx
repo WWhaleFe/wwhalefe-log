@@ -45,6 +45,20 @@ const StyledWrapper = styled(Link)`
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: -0.01em;
+  /* 좁은 화면에서도 로고가 두 줄로 꺾이지 않게 한다 */
+  white-space: nowrap;
+  flex-shrink: 0;
+  @media (max-width: 380px) {
+    gap: 0.375rem;
+    font-size: 0.9375rem;
+  }
+  @media (max-width: 340px) {
+    font-size: 0.875rem;
+    /* 320px 대에서는 표시등을 빼 단추들이 헤더 판 안에 들어오게 한다 */
+    .mark {
+      display: none;
+    }
+  }
   color: ${({ theme }) => theme.colors.gray12};
   transition: font-size 0.2s ${({ theme }) => theme.variables.easing};
 
@@ -73,6 +87,16 @@ const StyledWrapper = styled(Link)`
 
   &[data-at-top="true"] {
     font-size: 1.125rem;
+
+    @media (max-width: 420px) {
+      font-size: 1.0625rem;
+    }
+    @media (max-width: 380px) {
+      font-size: 0.9375rem;
+    }
+    @media (max-width: 340px) {
+      font-size: 0.875rem;
+    }
 
     @media (min-width: 768px) {
       font-size: 1.375rem;

@@ -1152,9 +1152,10 @@ export const StyledRoot = styled.div`
     gap: 0.375rem;
     list-style: none;
     cursor: pointer;
-    padding: 0.3em 0.9em;
+    padding: 0.45em 0.9em;
     border: var(--dashed);
-    border-radius: var(--pill);
+    /* 글이 여러 줄로 꺾여도 다른 판 안 칸과 같은 모서리(12px)를 쓴다 */
+    border-radius: var(--r-in);
     font-size: 0.82em;
     font-weight: 500;
     color: var(--t11);

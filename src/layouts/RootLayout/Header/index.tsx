@@ -102,6 +102,10 @@ const StyledWrapper = styled.div`
     max-width: 1680px;
     height: 3rem;
     margin: 0 auto;
+    @media (max-width: 340px) {
+      padding-left: 0.75rem;
+      padding-right: 0.375rem;
+    }
     &[data-full-width="true"] {
       @media (min-width: 768px) {
         padding-left: 6rem;
@@ -112,11 +116,20 @@ const StyledWrapper = styled.div`
       display: flex;
       gap: 0.5rem;
       align-items: center;
+
+      @media (max-width: 420px) {
+        gap: 0.375rem;
+      }
+      @media (max-width: 380px) {
+        gap: 0.25rem;
+      }
     }
   }
 `
 
 const ViewSlot = styled.div`
+  /* 헤더가 좁아도 줄어들어 잘리지 않게 한다(숨길 때만 폭이 0 으로 줄어든다) */
+  flex-shrink: 0;
   display: grid;
   grid-template-columns: 1fr;
   margin-right: 0;
@@ -138,6 +151,12 @@ const ViewSlot = styled.div`
     grid-template-columns: 0fr;
     margin-right: -0.5rem;
     opacity: 0;
+    @media (max-width: 420px) {
+      margin-right: -0.375rem;
+    }
+    @media (max-width: 380px) {
+      margin-right: -0.25rem;
+    }
     pointer-events: none;
     button {
       transform: scale(0.6);
