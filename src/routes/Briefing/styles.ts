@@ -1155,15 +1155,37 @@ export const StyledRoot = styled.div`
   &.no-kw .legend > span:not(.off) {
     opacity: 0.55;
   }
-  &.titles .item .body,
-  &.titles .item .fields,
-  &.titles .item .notes,
-  &.titles .item .orig {
+  /* 제목만 보기: 제목을 누르면 그 소식만 자세히 펼친다(.open) */
+  &.titles .item:not(.open) :is(.body, .fields, .notes, .orig) {
     display: none;
   }
-  &.titles .item {
+  &.titles .item:not(.open) {
     padding: 0.75em 1.25em;
     margin-top: 0.5rem;
+  }
+  &.titles .item > h3 {
+    position: relative;
+    padding-right: 1.75em;
+    cursor: pointer;
+  }
+  &.titles .item > h3:hover {
+    color: var(--t11);
+  }
+  &.titles .item > h3::after {
+    content: "";
+    position: absolute;
+    right: 0.375em;
+    top: 0.45em;
+    width: 0.45em;
+    height: 0.45em;
+    border-right: 1.5px solid var(--t10);
+    border-bottom: 1.5px solid var(--t10);
+    transform: rotate(45deg);
+    transition: transform 0.2s var(--ease), top 0.2s var(--ease);
+  }
+  &.titles .item.open > h3::after {
+    top: 0.7em;
+    transform: rotate(-135deg);
   }
   .srcl {
     display: flex;
@@ -1223,6 +1245,356 @@ export const StyledRoot = styled.div`
   &.tile-on .sections :is(h3.sub, h4.sub, .note, .lk) {
     display: none;
   }
+  /* 다른 날 브리핑 링크: 새 탭으로 열린다는 표시 */
+  a.in[target="_blank"]::after {
+    content: "↗";
+    margin-left: 0.125em;
+    font-size: 0.8em;
+    opacity: 0.6;
+  }
+  /* 링크로 찾아온 소식: 잠깐 라임 테두리로 빛났다 사라진다 */
+  .item.focus {
+    animation: bf-focus 2.6s ease-out 1;
+  }
+  @keyframes bf-focus {
+    0%,
+    35% {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+    100% {
+      outline: 3px solid transparent;
+      outline-offset: 6px;
+    }
+  }
+  /* 찾는 말 형광 표시 */
+  mark.hl {
+    background: color-mix(in srgb, var(--accent) 78%, transparent);
+    color: var(--accent-text);
+    border-radius: 3px;
+    padding: 0 1px;
+  }
+  /* 카테고리 아래 '기간으로 찾기' */
+  .rangebtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4375rem;
+    width: 100%;
+    height: 2.25rem;
+    margin-top: 0.5rem;
+    border-radius: var(--pill);
+    border: 1px solid var(--soft-bd);
+    background: var(--soft-bg);
+    box-shadow: var(--soft-sh);
+    color: var(--t12);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .rangebtn svg {
+    width: 15px;
+    height: 15px;
+  }
+  .rangebtn:hover {
+    background: var(--hover);
+  }
+  /* 기간 찾기 창 */
+  dialog.dlg {
+    width: min(46rem, calc(100vw - 2rem));
+    max-height: min(52rem, calc(100dvh - 2rem));
+    padding: 0;
+    border-radius: var(--r-xl);
+    color: var(--t12);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  dialog.dlg::backdrop {
+    background: rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(2px);
+  }
+  dialog.dlg[open] {
+    animation: bf-dlg-in 0.22s cubic-bezier(0.2, 0, 0, 1);
+  }
+  @keyframes bf-dlg-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+    }
+  }
+  .dlg-in {
+    display: grid;
+    gap: 0.875rem;
+    padding: 1.25rem var(--gap-in) var(--gap-in) 1.25rem;
+    padding-right: 1.25rem;
+  }
+  .dlg-h {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+  }
+  .dlg-h h3 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+  .dlg-src {
+    font-size: 12px;
+    color: var(--t10);
+  }
+  .dlg-x {
+    margin-left: auto;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--pill);
+    border: 0;
+    background: var(--soft-bg);
+    color: var(--t12);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .rpre {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+  .rpre button,
+  .rcal-nav button,
+  .rclear {
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    padding: 0.3125rem 0.75rem;
+    border-radius: var(--pill);
+    border: 1px solid var(--soft-bd);
+    background: var(--soft-bg);
+    color: var(--t12);
+    cursor: pointer;
+  }
+  .rpre button:hover,
+  .rcal-nav button:hover,
+  .rclear:hover {
+    background: var(--hover);
+  }
+  .rcal-nav {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: -2.375rem;
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .rcal-nav button {
+    display: grid;
+    place-items: center;
+    line-height: 1;
+    pointer-events: auto;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    font-size: 1rem;
+  }
+  .rcal {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+  .rcal h5 {
+    margin: 0 0 0.5rem;
+    height: 2rem;
+    line-height: 2rem;
+    text-align: center;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  .rgrid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    row-gap: 2px;
+    text-align: center;
+  }
+  .rgrid .wd {
+    font-size: 12px;
+    color: var(--t10);
+    padding-bottom: 0.25rem;
+  }
+  .rgrid .wd.sun {
+    color: #d14343;
+  }
+  .rgrid button {
+    position: relative;
+    height: 2.25rem;
+    border: 0;
+    background: none;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--t11);
+    cursor: pointer;
+  }
+  .rgrid button:disabled {
+    color: var(--t10);
+    opacity: 0.4;
+    cursor: default;
+  }
+  .rgrid button.has {
+    color: var(--t12);
+    font-weight: 600;
+  }
+  .rgrid button.has::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: var(--pill);
+    background: var(--today);
+  }
+  .rgrid button:not(:disabled):not(.s):not(.e):hover {
+    background: var(--hover);
+    border-radius: var(--pill);
+  }
+  /* 기간: 사이는 옅은 띠, 첫날·끝날은 먹색 알약(호텔 예약 달력처럼 이어 칠함) */
+  .rgrid button.in {
+    background: var(--well-bg);
+  }
+  .rgrid button.s,
+  .rgrid button.e {
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    border-radius: var(--pill);
+    box-shadow: var(--pill-sh);
+  }
+  .rgrid button.s:not(.e) {
+    box-shadow: var(--pill-sh), 1.125rem 0 0 0 var(--well-bg);
+  }
+  .rgrid button.e:not(.s) {
+    box-shadow: var(--pill-sh), -1.125rem 0 0 0 var(--well-bg);
+  }
+  .rgrid button.s::after,
+  .rgrid button.e::after {
+    background: var(--pill-fg);
+  }
+  .rgrid button.today:not(.s):not(.e) {
+    box-shadow: inset 0 0 0 1.5px var(--today);
+    border-radius: var(--pill);
+  }
+  .rfoot {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--soft-bd);
+  }
+  .rsum {
+    margin: 0 auto 0 0;
+    font-size: 0.875rem;
+    color: var(--t11);
+  }
+  .rrun {
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    padding: 0.5rem 1.375rem;
+    border: 0;
+    border-radius: var(--pill);
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    box-shadow: var(--pill-sh);
+    cursor: pointer;
+  }
+  .rrun:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .rres:empty {
+    display: none;
+  }
+  .rres {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .rnote {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--t11);
+  }
+  .rnote b {
+    color: var(--t12);
+  }
+  .rday {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .rday h4 {
+    display: flex;
+    justify-content: space-between;
+    margin: 0.25rem 0 0;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--t11);
+  }
+  .rday h4 .mono {
+    font-weight: 400;
+  }
+  .ritem {
+    display: grid;
+    gap: 0.25rem;
+    text-align: left;
+    font: inherit;
+    color: var(--t12);
+    padding: 0.625rem 0.875rem;
+    border-radius: var(--r-in);
+    border: 1px solid var(--soft-bd);
+    background: var(--soft-bg);
+    cursor: pointer;
+  }
+  .ritem:hover {
+    background: var(--hover);
+  }
+  .ritem .rk {
+    font-size: 12px;
+    color: var(--t10);
+  }
+  .ritem b {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .ritem .rs {
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--t11);
+  }
+  @media (max-width: 640px) {
+    dialog.dlg {
+      width: 100vw;
+      max-width: 100vw;
+      max-height: 92dvh;
+      margin: auto 0 0;
+      border-radius: var(--r-xl) var(--r-xl) 0 0;
+    }
+    .rcal {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .rcal > .mon:first-child {
+      display: none;
+    }
+    .rfoot {
+      flex-wrap: wrap;
+    }
+    .rsum {
+      flex: 1 0 100%;
+    }
+    .rrun {
+      margin-left: auto;
+    }
+  }
+
   /* 걸린 소식이 없을 때 */
   .sections > .empty {
     display: grid;

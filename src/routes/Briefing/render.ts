@@ -116,6 +116,20 @@ export function linksHTML(ls?: BriefingLink[]) {
     .join("")}</div>`
 }
 
+// 소식을 날짜를 넘어 알아보는 열쇠: 첫 출처 주소(없으면 제목 링크·제목 글자)
+export const cardKey = (b: BriefingCard) =>
+  b.links[0]?.url ||
+  b.title.match(/href="([^"]+)"/)?.[1] ||
+  b.title.replace(/<[^>]+>/g, "").trim()
+// 브리핑 안쪽 링크(다른 날 브리핑)는 새 탭으로 열고, 소식 안에서 걸린 것은 그 소식 자리로 바로 가게 focus 를 붙인다
+const inLinks = (html: string, key?: string) =>
+  html.replace(
+    /<a href="(\/briefing\/[^"?#]+)" class="in">/g,
+    (_, href) =>
+      `<a href="${href}${
+        key ? `?focus=${encodeURIComponent(key)}` : ""
+      }" class="in" target="_blank" rel="noopener">`
+  )
 export function cardHTML(b: BriefingCard, counter = { n: 0 }) {
   const t = tone(b.kind),
     no = String(++counter.n).padStart(2, "0")
@@ -143,15 +157,17 @@ export function cardHTML(b: BriefingCard, counter = { n: 0 }) {
     ? `<ul class="notes">${b.notes.map((n) => `<li>${n}</li>`).join("")}</ul>`
     : ""
   const onlyNo = !b.kind && !b.svc && !b.date
-  return `<article class="item" ${t ? `data-tone="${t}"` : ""}${
-    b.f?.length ? ` data-f="${b.f.join(" ")}"` : ""
-  }><div class="top${
+  const key = cardKey(b)
+  return `<article class="item" data-k="${esc(key)}" ${
+    t ? `data-tone="${t}"` : ""
+  }${b.f?.length ? ` data-f="${b.f.join(" ")}"` : ""}><div class="top${
     onlyNo ? " only-no" : ""
   }">${top}</div><h3>${b.title}</h3>${
     b.orig ? `<p class="orig">${esc(b.orig)}</p>` : ""
-  }${b.body ? `<p class="body">${b.body}</p>` : ""}${fields}${notes}${linksHTML(
-    b.links
-  )}</article>`
+  }${inLinks(
+    (b.body ? `<p class="body">${b.body}</p>` : "") + fields + notes,
+    key
+  )}${linksHTML(b.links)}</article>`
 }
 export function blocksHTML(bs: BriefingBlock[], counter = { n: 0 }) {
   let h = ""
@@ -218,21 +234,21 @@ export function tilesHTML(index: BriefingIndex, d: BriefingDoc) {
       )
       .join("")
   return summaryTiles(d)
-    .map(
-      ({ i, ...x }) => {
-        // 해당 소식을 찾은 칸만 누르는 필터가 된다
-        const on = x.filter && x.n > 0
-        const tag = on ? "button" : "div"
-        const attrs = on
-          ? ` type="button" data-act="tile" data-tile="f:${i}" aria-pressed="false"`
-          : ""
-        return `<${tag} class="tile ${x.alert ? "alert" : ""}"${attrs}><div class="k">${
-          x.alert ? '<span class="dot red"></span>' : ""
-        }${esc(x.label)}</div><div class="n">${
-          x.n
-        }<small>건</small></div></${tag}>`
-      }
-    )
+    .map(({ i, ...x }) => {
+      // 해당 소식을 찾은 칸만 누르는 필터가 된다
+      const on = x.filter && x.n > 0
+      const tag = on ? "button" : "div"
+      const attrs = on
+        ? ` type="button" data-act="tile" data-tile="f:${i}" aria-pressed="false"`
+        : ""
+      return `<${tag} class="tile ${
+        x.alert ? "alert" : ""
+      }"${attrs}><div class="k">${
+        x.alert ? '<span class="dot red"></span>' : ""
+      }${esc(x.label)}</div><div class="n">${
+        x.n
+      }<small>건</small></div></${tag}>`
+    })
     .join("")
 }
 export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
@@ -245,10 +261,12 @@ export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
           alert: false,
           tile: s.count ? `s:${i}` : "",
         }))
-      : summaryTiles(d).slice(0, 5).map((x) => ({
-          ...x,
-          tile: x.filter && x.n > 0 ? `f:${x.i}` : "",
-        }))
+      : summaryTiles(d)
+          .slice(0, 5)
+          .map((x) => ({
+            ...x,
+            tile: x.filter && x.n > 0 ? `f:${x.i}` : "",
+          }))
   // 머리가 접혀도 같은 필터를 쓸 수 있게 작은 칸도 단추로 만든다
   return list
     .map((x, i) => {
@@ -301,7 +319,7 @@ export function pageHTML(
       (s, i) => `<section class="sec clay" id="sec-${i}" data-i="${i}">
       <h2><span>${esc(s.name)}</span><span class="mono">${s.count}${
         m.unit
-      }</span></h2>${blocksHTML(s.blocks)}</section>`
+      }</span></h2>${inLinks(blocksHTML(s.blocks))}</section>`
     )
     .join("")
   return `
@@ -310,9 +328,11 @@ export function pageHTML(
         m.title
       )}</h1><span class="swap"><span class="when mono">${
     state.date
-  } (${wdl}) · ${d.time} 수집 · <span class="nw">${index.dates[state.src]?.[state.date] || 0}${
-    m.unit
-  }</span>${refText(d)}</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
+  } (${wdl}) · ${d.time} 수집 · <span class="nw">${
+    index.dates[state.src]?.[state.date] || 0
+  }${m.unit}</span>${refText(
+    d
+  )}</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
       <div class="mini" id="mini">${miniHTML(index, d)}</div>
       <div class="grow">
         <div>
@@ -320,15 +340,17 @@ export function pageHTML(
     d.time
   } 수집 · <span class="nw">${index.dates[state.src]?.[state.date] || 0}${
     m.unit
-  }</span>${refText(d)}</div><div class="intro">${d.intro.map((t) => `<p>${t}</p>`).join("")}</div>
+  }</span>${refText(d)}</div><div class="intro">${d.intro
+    .map((t) => `<p>${t}</p>`)
+    .join("")}</div>
           ${
             d.keywords.length
               ? `<div class="kws"><span class="lab">오늘의 키워드</span>${d.keywords
                   .map(
                     (k) =>
-                      `<span class="kw">${esc(
-                        k.text
-                      )}<span class="mono">${k.n}</span></span>`
+                      `<span class="kw">${esc(k.text)}<span class="mono">${
+                        k.n
+                      }</span></span>`
                   )
                   .join("")}</div>`
               : ""
@@ -346,7 +368,9 @@ export function pageHTML(
     m,
     "qm",
     state
-  )}<nav class="toc" aria-label="목차">${tocHTML(d)}</nav></div>
+  )}<nav class="toc" aria-label="목차">${tocHTML(
+    d
+  )}</nav>${rangeBtnHTML()}</div>
         <div class="sections">${secs}</div>
       </div>
       ${rightHTML(index, d, state)}
@@ -495,7 +519,9 @@ export const leftHTML = (
     index.sources.find((s) => s.key === doc.key)!,
     "q",
     state
-  )}<nav class="toc" aria-label="목차">${tocHTML(doc)}</nav></div></aside>`
+  )}<nav class="toc" aria-label="목차">${tocHTML(
+    doc
+  )}</nav>${rangeBtnHTML()}</div></aside>`
 export const rightHTML = (
   index: BriefingIndex,
   doc: BriefingDoc,
@@ -522,4 +548,80 @@ export function initialState(doc: BriefingDoc, today: string): BriefingState {
     today,
     opt: Object.fromEntries(Object.entries(OPTS).map(([k, o]) => [k, o.def])),
   }
+}
+
+// ── 기간으로 찾기 ─────────────────────────────────────────────
+export const RANGE_MAX_DAYS = 62
+export const rangeBtnHTML = () =>
+  `<button type="button" class="rangebtn" data-act="range-open">${ICON_CAL}기간으로 찾기</button>`
+export const rangeDlgHTML = () =>
+  `<div class="dlg-in"><header class="dlg-h"><h3>기간으로 찾기</h3><span class="dlg-src mono" id="rSrc"></span><button type="button" class="dlg-x" data-act="range-close" aria-label="닫기">×</button></header><label class="search well"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="rq" aria-label="찾을 말" placeholder="찾을 말 (비우면 기간 안 모든 소식)" autocomplete="off"></label><div class="rpre" id="rPre"></div><div class="rcal-nav"><button type="button" data-act="range-month" data-delta="-1" aria-label="이전 달">‹</button><button type="button" data-act="range-month" data-delta="1" aria-label="다음 달">›</button></div><div class="rcal" id="rCal"></div><div class="rfoot"><p class="rsum" id="rSum" aria-live="polite"></p><button type="button" class="rclear" data-act="range-clear">초기화</button><button type="button" class="rrun" data-act="range-run" id="rRun">찾기</button></div><div class="rres" id="rRes" aria-live="polite"></div></div>`
+
+export type RangeState = {
+  y: number
+  m: number
+  start: string
+  end: string
+  hover: string
+}
+export const addDays = (d: string, n: number) => {
+  const t = new Date(d + "T00:00")
+  t.setDate(t.getDate() + n)
+  return isoOf(t.getFullYear(), t.getMonth(), t.getDate())
+}
+export const rangeLimit = (r: RangeState) =>
+  r.start && !r.end ? addDays(r.start, RANGE_MAX_DAYS - 1) : ""
+export function rangePresetHTML() {
+  return [
+    ["7", "최근 7일"],
+    ["14", "최근 2주"],
+    ["30", "최근 30일"],
+    ["month", "이번 달"],
+  ]
+    .map(
+      ([v, l]) =>
+        `<button type="button" data-act="range-preset" data-v="${v}">${l}</button>`
+    )
+    .join("")
+}
+// 호텔 예약 달력처럼 두 달을 나란히 그리고 첫날·끝날·그 사이를 이어 칠한다
+export function rangeCalHTML(
+  index: BriefingIndex,
+  src: string,
+  today: string,
+  r: RangeState
+) {
+  const have = index.dates[src] || {}
+  const lo = r.start,
+    hi = r.end || (r.start && r.hover > r.start ? r.hover : "")
+  const limit = rangeLimit(r)
+  const month = (y: number, m: number) => {
+    let cells = WD.map(
+      (w, i) => `<span class="wd ${i === 0 ? "sun" : ""}">${w}</span>`
+    ).join("")
+    for (let i = 0; i < new Date(y, m, 1).getDay(); i++)
+      cells += "<span></span>"
+    for (let day = 1; day <= new Date(y, m + 1, 0).getDate(); day++) {
+      const d = isoOf(y, m, day)
+      const off = d > today || (!!limit && d > limit)
+      const cls = [
+        Object.prototype.hasOwnProperty.call(have, d) ? "has" : "",
+        d === lo ? "s" : "",
+        d === hi ? "e" : "",
+        lo && hi && d > lo && d < hi ? "in" : "",
+        lo && !hi && d === lo ? "e" : "",
+        d === today ? "today" : "",
+      ].join(" ")
+      cells += `<button type="button" class="${cls}" ${
+        off ? "disabled" : `data-act="range-day" data-d="${d}"`
+      } aria-label="${d}"${
+        d === lo || d === hi ? ' aria-pressed="true"' : ""
+      }>${day}</button>`
+    }
+    return `<div class="mon"><h5>${y}년 ${
+      m + 1
+    }월</h5><div class="rgrid">${cells}</div></div>`
+  }
+  const n = new Date(r.y, r.m + 1, 1)
+  return month(r.y, r.m) + month(n.getFullYear(), n.getMonth())
 }

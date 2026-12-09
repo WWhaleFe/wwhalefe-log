@@ -12,10 +12,10 @@ export const Global = () => {
   return (
     <_Global
       styles={css`
-        html.bf-titles .bf .item :is(.body, .fields, .notes, .orig) {
+        html.bf-titles .bf .item:not(.open) :is(.body, .fields, .notes, .orig) {
           display: none;
         }
-        html.bf-titles .bf .item {
+        html.bf-titles .bf .item:not(.open) {
           padding: 0.75em 1.25em;
           margin-top: 0.5rem;
         }

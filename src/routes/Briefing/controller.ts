@@ -1,4 +1,9 @@
-import { BriefingProps } from "src/libs/briefing/types"
+import {
+  BriefingBlock,
+  BriefingCard,
+  BriefingDoc,
+  BriefingProps,
+} from "src/libs/briefing/types"
 import {
   briefingURL,
   closestDate,
@@ -10,7 +15,67 @@ import {
   afterRouteRender,
   TransitionDocument,
 } from "src/libs/utils/viewTransition"
-import { barHTML, calHTML, optHTML, initialState, OPTS, STORE } from "./render"
+import {
+  barHTML,
+  calHTML,
+  optHTML,
+  initialState,
+  OPTS,
+  STORE,
+  WD,
+  addDays,
+  rangeCalHTML,
+  rangePresetHTML,
+  RangeState,
+  RANGE_MAX_DAYS,
+} from "./render"
+
+// ── 찾기 도우미 ──
+const ENT: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  "#39": "'",
+}
+const stripTags = (h: string) =>
+  h
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&(amp|lt|gt|quot|#39);/g, (_, k) => ENT[k])
+    .replace(/\s+/g, " ")
+    .trim()
+const escH = (v: string) =>
+  v.replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] || c)
+  )
+const reEsc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+// 글자를 안전하게 옮기면서 찾는 말에 형광 표시를 붙인다
+const markText = (text: string, term: string) => {
+  const e = escH(text)
+  return term
+    ? e.replace(
+        new RegExp(reEsc(escH(term)), "gi"),
+        (m) => `<mark class="hl">${m}</mark>`
+      )
+    : e
+}
+const snippet = (text: string, term: string, n = 110) => {
+  const i = term ? text.toLowerCase().indexOf(term.toLowerCase()) : -1
+  const a = i > 40 ? i - 40 : 0
+  return (
+    (a ? "…" : "") + text.slice(a, a + n) + (a + n < text.length ? "…" : "")
+  )
+}
+function* cardsIn(bs: BriefingBlock[]): Generator<BriefingCard> {
+  for (const b of bs)
+    if (b.t === "card") yield b
+    else if (b.t === "details") yield* cardsIn(b.blocks)
+}
+// 출처별로 마지막 기간·찾는 말을 기억해 다시 열면 그대로 보여 준다
+const rangeMemo: Record<string, { r: RangeState; q: string }> = {}
+// 기간 찾기 결과를 눌러 다른 날짜로 갈 때, 새 화면에서 이어서 걸 찾는 말
+const PENDING_Q = "bf-pending-q"
 
 const esc = (v: string) =>
   v.replace(
@@ -23,10 +88,12 @@ type Options = BriefingProps & {
   preload: (src: string, date: string) => Promise<boolean>
   // 화면을 그 날짜로 바꾼다. 바뀌면 true
   show: (src: string, date: string) => Promise<boolean>
+  // 그 날짜 데이터를 받아 돌려준다(기간 찾기에 씀)
+  load: (src: string, date: string) => Promise<BriefingDoc | null>
 }
 export function mountBriefing(
   root: HTMLElement,
-  { index, doc, preload, show }: Options
+  { index, doc, preload, show, load }: Options
 ) {
   const state = initialState(doc, koreaToday())
   const one = (s: string) => root.querySelector<HTMLElement>(s)!
@@ -148,12 +215,12 @@ export function mountBriefing(
       ?.textContent || ""
   // 필터는 한 번에 하나만 건다. 칸을 고르면 검색어를 비우고, 검색어를 넣으면 칸 필터를 푼다.
   // (둘을 함께 걸면 겹치는 소식이 없어 본문이 통째로 비는 일이 생겼다)
-  function setTile(next: string) {
+  function setTile(next: string, scroll = true) {
     tile = tile === next ? "" : next
     paintTile()
     filter(tile ? "" : state.q)
     // 본문이 머리 아래로 지나가 있었다면 걸러진 목록의 첫머리로 올린다
-    if (window.scrollY > collapseAt())
+    if (scroll && window.scrollY > collapseAt())
       window.scrollTo({ top: collapseAt(), behavior: behavior() })
   }
   function search(q: string) {
@@ -168,6 +235,35 @@ export function mountBriefing(
     paintTile()
     filter("")
   }
+  // 찾는 말에 형광 표시: 글자 마디를 나눠 <mark> 로 감싼다(다시 찾을 때 먼저 벗긴다)
+  function clearMarks() {
+    all("mark.hl").forEach((m) => {
+      const p = m.parentNode
+      if (!p) return
+      p.replaceChild(document.createTextNode(m.textContent || ""), m)
+      p.normalize()
+    })
+  }
+  function markIn(el: HTMLElement, term: string) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    const hits: Text[] = []
+    for (let n = walker.nextNode(); n; n = walker.nextNode())
+      if ((n.nodeValue || "").toLowerCase().includes(term)) hits.push(n as Text)
+    for (let node of hits) {
+      for (
+        let i = (node.nodeValue || "").toLowerCase().indexOf(term);
+        i >= 0;
+        i = (node.nodeValue || "").toLowerCase().indexOf(term)
+      ) {
+        const hit = node.splitText(i)
+        node = hit.splitText(term.length)
+        const mark = document.createElement("mark")
+        mark.className = "hl"
+        mark.textContent = hit.nodeValue
+        hit.replaceWith(mark)
+      }
+    }
+  }
   function filter(q: string) {
     state.q = q
     const term = q.trim().toLowerCase()
@@ -175,6 +271,7 @@ export function mountBriefing(
       if (input !== document.activeElement) input.value = q
     })
     let total = 0
+    clearMarks()
     all(".sec").forEach((section) => {
       let any = false
       section.querySelectorAll<HTMLElement>(".item").forEach((item) => {
@@ -184,6 +281,7 @@ export function mountBriefing(
         item.classList.toggle("hide", !ok)
         any ||= ok
         if (ok) total++
+        if (ok && term) markIn(item, term)
       })
       section
         .querySelectorAll<HTMLDetailsElement>("details.more")
@@ -218,6 +316,30 @@ export function mountBriefing(
   function drawOpt() {
     all(".optBody").forEach((el) => (el.innerHTML = optHTML(state)))
   }
+  // 제목만 보기일 때 제목을 키보드로도 펼칠 수 있게 단추 역할을 준다
+  function syncTitles() {
+    const on = state.opt.view === "titles"
+    all(".sections .item > h3").forEach((h) => {
+      if (on) {
+        h.setAttribute("role", "button")
+        h.tabIndex = 0
+        h.setAttribute(
+          "aria-expanded",
+          String(!!h.parentElement?.classList.contains("open"))
+        )
+      } else {
+        h.removeAttribute("role")
+        h.removeAttribute("tabindex")
+        h.removeAttribute("aria-expanded")
+      }
+    })
+  }
+  function toggleItem(h: HTMLElement) {
+    const item = h.parentElement
+    if (!item) return
+    item.classList.toggle("open")
+    h.setAttribute("aria-expanded", String(item.classList.contains("open")))
+  }
   function applyOpt(keep: boolean) {
     const anchor = keep
       ? all(".sections .item:not(.hide)").find(
@@ -232,6 +354,7 @@ export function mountBriefing(
     html.classList.toggle("bf-titles", state.opt.view === "titles")
     html.classList.toggle("bf-no-kw", state.opt.kw === "off")
     root.classList.toggle("titles", state.opt.view === "titles")
+    syncTitles()
     root.classList.toggle("no-kw", state.opt.kw === "off")
     if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before)
     curSec = -1
@@ -476,8 +599,207 @@ export function mountBriefing(
       navigating = false
     }
   }
+  // ── 기간으로 찾기 ──
+  const dlg = root.querySelector<HTMLDialogElement>("#rangeDlg")
+  let rs: RangeState = { y: 0, m: 0, start: "", end: "", hover: "" }
+  let runId = 0
+  const monthsFor = (end: string) => {
+    const d = new Date(end + "T00:00")
+    d.setDate(1)
+    d.setMonth(d.getMonth() - 1)
+    return { y: d.getFullYear(), m: d.getMonth() }
+  }
+  const dayLabel = (d: string) =>
+    `${d.slice(5)} (${WD[new Date(d + "T00:00").getDay()]})`
+  function drawRange() {
+    if (!dlg) return
+    const focused = (document.activeElement as HTMLElement | null)?.dataset?.d
+    one("#rCal").innerHTML = rangeCalHTML(index, state.src, state.today, rs)
+    const n = sourceDates(index, state.src).filter(
+      (d) => d >= rs.start && d <= rs.end
+    ).length
+    one("#rSum").textContent =
+      rs.start && rs.end
+        ? `${dayLabel(rs.start)} → ${dayLabel(rs.end)} · 수집본 ${n}일`
+        : rs.start
+        ? `${dayLabel(rs.start)}부터, 끝날을 고르세요(최대 ${RANGE_MAX_DAYS}일)`
+        : "첫날을 고르세요"
+    ;(one("#rRun") as HTMLButtonElement).disabled = !(rs.start && rs.end)
+    if (focused)
+      dlg.querySelector<HTMLElement>(`[data-d="${focused}"]`)?.focus()
+  }
+  function openRange() {
+    if (!dlg) return
+    const memo = rangeMemo[state.src]
+    const input = one("#rq") as HTMLInputElement
+    if (memo) {
+      rs = { ...memo.r, hover: "" }
+      input.value = memo.q
+    } else {
+      const end = state.date
+      rs = { ...monthsFor(end), start: addDays(end, -6), end, hover: "" }
+      input.value = state.q
+      one("#rRes").innerHTML = ""
+    }
+    one("#rSrc").textContent =
+      index.sources.find((s) => s.key === state.src)?.tab || ""
+    one("#rPre").innerHTML = rangePresetHTML()
+    drawRange()
+    dlg.showModal()
+    input.focus()
+    if (memo) void runRange()
+  }
+  function pickDay(d: string) {
+    if (!d) return
+    if (!rs.start || rs.end || d < rs.start) rs = { ...rs, start: d, end: "" }
+    else rs = { ...rs, end: d }
+    rs.hover = ""
+    drawRange()
+  }
+  function preset(v: string) {
+    const end = state.today
+    const start =
+      v === "month" ? end.slice(0, 8) + "01" : addDays(end, -(Number(v) - 1))
+    rs = { ...monthsFor(end), start, end, hover: "" }
+    drawRange()
+    void runRange()
+  }
+  async function runRange() {
+    if (!rs.start || !rs.end) return
+    const id = ++runId
+    const q = (one("#rq") as HTMLInputElement).value.trim()
+    rangeMemo[state.src] = { r: { ...rs, hover: "" }, q }
+    const res = one("#rRes")
+    const dates = sourceDates(index, state.src)
+      .filter((d) => d >= rs.start && d <= rs.end)
+      .reverse()
+    if (!dates.length) {
+      res.innerHTML = '<p class="rnote">이 기간에는 수집본이 없습니다.</p>'
+      return
+    }
+    res.innerHTML = `<p class="rnote" id="rProg">0 / ${dates.length}일 불러오는 중…</p>`
+    const got: (BriefingDoc | null)[] = []
+    let next = 0,
+      done = 0
+    await Promise.all(
+      Array.from({ length: Math.min(6, dates.length) }, async () => {
+        while (next < dates.length) {
+          const i = next++
+          got[i] = await load(state.src, dates[i])
+          done++
+          const prog = root.querySelector("#rProg")
+          if (prog && id === runId)
+            prog.textContent = `${done} / ${dates.length}일 불러오는 중…`
+        }
+      })
+    )
+    if (id !== runId || disposed) return
+    const term = q.toLowerCase(),
+      LIMIT = 300
+    let total = 0,
+      shown = 0,
+      body = ""
+    got.forEach((d, i) => {
+      if (!d) return
+      const hits: string[] = []
+      for (const sec of d.sections)
+        for (const c of cardsIn(sec.blocks)) {
+          const title = stripTags(c.title)
+          const rest = [
+            ...c.fields.map((f) => stripTags(f[1])),
+            c.body ? stripTags(c.body) : "",
+            ...c.notes.map(stripTags),
+          ]
+            .filter(Boolean)
+            .join(" · ")
+          const text = [title, c.kind, c.svc, rest].join(" ").toLowerCase()
+          if (term && !text.includes(term)) continue
+          total++
+          if (shown >= LIMIT) continue
+          shown++
+          hits.push(
+            `<button type="button" class="ritem" data-act="range-go" data-date="${
+              dates[i]
+            }"><span class="rk">${escH(c.kind || sec.name)}</span><b>${markText(
+              title,
+              q
+            )}</b>${
+              rest
+                ? `<span class="rs">${markText(snippet(rest, q), q)}</span>`
+                : ""
+            }</button>`
+          )
+        }
+      if (hits.length)
+        body += `<section class="rday"><h4>${dayLabel(
+          dates[i]
+        )}<span class="mono">${hits.length}건</span></h4>${hits.join(
+          ""
+        )}</section>`
+    })
+    res.innerHTML = total
+      ? `<p class="rnote">${dates.length}일에서 <b>${total}건</b>${
+          q ? ` · ‘${escH(q)}’` : ""
+        }${total > shown ? ` · 앞 ${shown}건만 표시` : ""}</p>${body}`
+      : `<p class="rnote">${
+          q ? `‘${escH(q)}’가 들어간 소식이 없습니다.` : "소식이 없습니다."
+        }</p>`
+  }
+  function rangeGo(date: string) {
+    if (!date) return
+    const q = rangeMemo[state.src]?.q || ""
+    dlg?.close()
+    if (date === doc.date && state.src === doc.key) {
+      if (tile) setTile(tile, false)
+      search(q)
+      window.scrollTo({ top: collapseAt(), behavior: behavior() })
+      return
+    }
+    if (q) sessionStorage.setItem(PENDING_Q, q)
+    void go(state.src, date)
+  }
+  // 고르는 중(첫날만 정함)에는 손이 올라간 날까지 미리 칠해 기간을 보여 준다
+  function rangeHover(event: Event) {
+    if (!rs.start || rs.end || !(event.target instanceof Element)) return
+    const d = event.target.closest<HTMLElement>('[data-act="range-day"]')
+      ?.dataset.d
+    if (d && d !== rs.hover) {
+      rs.hover = d
+      drawRange()
+    }
+  }
+  function titleKey(event: KeyboardEvent) {
+    const h = (event.target as HTMLElement).closest?.<HTMLElement>(
+      '.sections .item > h3[role="button"]'
+    )
+    if (h && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault()
+      toggleItem(h)
+    }
+  }
+  function rangeKey(event: KeyboardEvent) {
+    if (event.key === "Enter" && (event.target as HTMLElement).id === "rq") {
+      event.preventDefault()
+      void runRange()
+    }
+  }
+  function rangeBackdrop(event: MouseEvent) {
+    if (event.target === dlg) dlg?.close()
+  }
+  dlg?.addEventListener("pointerover", rangeHover, { passive: true })
+  dlg?.addEventListener("keydown", rangeKey)
+  dlg?.addEventListener("click", rangeBackdrop)
+
   function handle(event: Event) {
     if (!(event.target instanceof Element)) return
+    if (
+      event.type === "click" &&
+      state.opt.view === "titles" &&
+      !event.target.closest("a")
+    ) {
+      const h = event.target.closest<HTMLElement>(".sections .item > h3")
+      if (h && root.contains(h)) return toggleItem(h)
+    }
     const el = event.target.closest<HTMLElement>("[data-act]")
     if (!el || !root.contains(el)) return
     const act = el.dataset.act
@@ -503,8 +825,27 @@ export function mountBriefing(
       if (date) void go(src, date)
     } else if (act === "tile") setTile(el.dataset.tile || "")
     else if (act === "clear-all") clearAll()
-    else if (act === "jump")
-      one("#sec-" + el.dataset.i)?.scrollIntoView({ behavior: behavior() })
+    else if (act === "jump") {
+      // 칸 필터가 걸려 있으면 풀고 그 분야로 간다. 찾기로 그 분야가 숨었으면 찾기도 푼다
+      if (tile) setTile(tile, false)
+      const sec = root.querySelector<HTMLElement>("#sec-" + el.dataset.i)
+      if (sec?.classList.contains("hide")) clearAll()
+      sec?.scrollIntoView({ behavior: behavior() })
+    } else if (act === "range-open") openRange()
+    else if (act === "range-close") dlg?.close()
+    else if (act === "range-day") pickDay(el.dataset.d || "")
+    else if (act === "range-month") {
+      const d = new Date(rs.y, rs.m + Number(el.dataset.delta), 1)
+      rs.y = d.getFullYear()
+      rs.m = d.getMonth()
+      drawRange()
+    } else if (act === "range-preset") preset(el.dataset.v || "")
+    else if (act === "range-clear") {
+      rs = { ...rs, start: "", end: "", hover: "" }
+      one("#rRes").innerHTML = ""
+      drawRange()
+    } else if (act === "range-run") void runRange()
+    else if (act === "range-go") rangeGo(el.dataset.date || "")
     else if (act === "top") window.scrollTo({ top: 0, behavior: behavior() })
     else if (act === "month-shift") {
       const d = new Date(
@@ -611,12 +952,40 @@ export function mountBriefing(
       date = el.dataset.date || closestDate(index, src, state.date)
     if (date) void preload(src, date)
   }
+  // 다른 날 브리핑의 '다룬 공지' 링크로 왔으면(?focus=소식 열쇠) 그 소식으로 보이게 내려가 잠깐 빛낸다
+  const focusKey = new URLSearchParams(location.search).get("focus")
+  if (focusKey) {
+    const item = all(".sections .item").find((e) => e.dataset.k === focusKey)
+    if (item) {
+      for (let p = item.parentElement; p && p !== root; p = p.parentElement)
+        if (p instanceof HTMLDetailsElement) p.open = true
+      if (state.opt.view === "titles") item.classList.add("open")
+      window.setTimeout(() => {
+        if (disposed) return
+        item.scrollIntoView({ behavior: behavior(), block: "center" })
+        window.setTimeout(
+          () => {
+            item.classList.add("focus")
+            window.setTimeout(() => item.classList.remove("focus"), 2600)
+          },
+          reduced() ? 0 : 550
+        )
+      }, 300)
+    }
+  }
+  // 기간 찾기 결과에서 넘어왔으면 그 찾는 말을 이어서 건다
+  const pendingQ = sessionStorage.getItem(PENDING_Q)
+  if (pendingQ) {
+    sessionStorage.removeItem(PENDING_Q)
+    search(pendingQ)
+  }
   root.addEventListener("pointerover", warm, { passive: true })
   root.addEventListener("pointerdown", warm, { passive: true })
   root.addEventListener("click", handle)
   root.addEventListener("input", handle)
   root.addEventListener("change", handle)
   root.addEventListener("keydown", keydown)
+  root.addEventListener("keydown", titleKey)
   window.addEventListener("scroll", onScroll, { passive: true })
   window.addEventListener("resize", resize)
   const observer = new ResizeObserver(() => {
@@ -630,12 +999,17 @@ export function mountBriefing(
     disposed = true
     cancelAnimationFrame(frame)
     observer.disconnect()
+    dlg?.removeEventListener("pointerover", rangeHover)
+    dlg?.removeEventListener("keydown", rangeKey)
+    dlg?.removeEventListener("click", rangeBackdrop)
+    if (dlg?.open) dlg.close()
     root.removeEventListener("pointerover", warm)
     root.removeEventListener("pointerdown", warm)
     root.removeEventListener("click", handle)
     root.removeEventListener("input", handle)
     root.removeEventListener("change", handle)
     root.removeEventListener("keydown", keydown)
+    root.removeEventListener("keydown", titleKey)
     window.removeEventListener("scroll", onScroll)
     window.removeEventListener("resize", resize)
   }

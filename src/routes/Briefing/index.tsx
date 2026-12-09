@@ -7,7 +7,14 @@ import useScheme from "src/hooks/useScheme"
 import { briefingURL } from "src/libs/briefing/dates"
 import { BriefingDoc, BriefingPageProps } from "src/libs/briefing/types"
 import { mountBriefing } from "./controller"
-import { barHTML, pageHTML, fabHTML, sheetHTML, initialState } from "./render"
+import {
+  barHTML,
+  pageHTML,
+  fabHTML,
+  sheetHTML,
+  rangeDlgHTML,
+  initialState,
+} from "./render"
 import { preferenceScript } from "./preferences"
 import { StyledRoot } from "./styles"
 
@@ -28,7 +35,12 @@ const fetchDoc = (base: string, key: string, date: string) => {
   return p
 }
 
-export default function Briefing({ index, doc: first, today, dataURL }: BriefingPageProps) {
+export default function Briefing({
+  index,
+  doc: first,
+  today,
+  dataURL,
+}: BriefingPageProps) {
   const [scheme] = useScheme()
   const root = useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState(first)
@@ -47,6 +59,9 @@ export default function Briefing({ index, doc: first, today, dataURL }: Briefing
       // 데이터를 먼저 받아 둔다. 전환은 데이터가 준비된 뒤에 시작해 화면이 멈춰 있지 않게 한다
       preload: async (src, date) =>
         dataURL ? !!(await fetchDoc(dataURL, src, date)) : true,
+      // 기간 찾기: 여러 날짜의 데이터를 받아 본다(받은 것은 날짜 이동에도 그대로 쓰임)
+      load: (src, date) =>
+        dataURL ? fetchDoc(dataURL, src, date) : Promise.resolve(null),
       // 화면 내용만 바꾸고 주소는 얕은 이동으로 맞춘다(서버 왕복 없음)
       show: async (src, date) => {
         const url = briefingURL(src, date)
@@ -92,6 +107,12 @@ export default function Briefing({ index, doc: first, today, dataURL }: Briefing
           id="sheet"
           aria-hidden="true"
           dangerouslySetInnerHTML={{ __html: sheetHTML() }}
+        />
+        <dialog
+          className="dlg clay"
+          id="rangeDlg"
+          aria-label="기간으로 찾기"
+          dangerouslySetInnerHTML={{ __html: rangeDlgHTML() }}
         />
       </StyledRoot>
     </>
