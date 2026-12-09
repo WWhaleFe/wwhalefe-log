@@ -269,6 +269,44 @@ export function mountBriefing(
     sheet.setAttribute("aria-hidden", "false")
     one(".panel").focus({ preventScroll: true })
   }
+  // 날짜 줄 전환을 거리에 맞춰 고른다.
+  // 가까운 날(1~3칸)은 단추가 제자리로 천천히 미끄러지고, 먼 날은 줄 전체가 빠르게 감겨 들어오며 멈춘다.
+  // 실제 거리만큼 움직이지 않고 거리의 로그만큼만 밀어(중간 날짜는 건너뜀) 시간은 짧게, 속도감은 크게 준다.
+  function dateMotion(src: string, date: string) {
+    const html = document.documentElement
+    const list = sourceDates(index, src)
+    const from = list.indexOf(doc.date),
+      to = list.indexOf(date)
+    const dist = from < 0 || to < 0 ? 0 : Math.abs(to - from)
+    html.classList.remove("bf-near", "bf-far")
+    if (!dist) return
+    const lg = Math.log2(dist)
+    if (dist <= 3) {
+      html.classList.add("bf-near")
+      html.style.setProperty("--bf-dur", `${0.46 + 0.04 * dist}s`)
+      return
+    }
+    const strip = root.querySelector<HTMLElement>(".dates")
+    const items = strip
+      ? [...strip.children].filter((b) => (b as HTMLElement).offsetWidth)
+      : []
+    const itemW = items.length
+      ? (strip as HTMLElement).offsetWidth / items.length
+      : 60
+    html.classList.add("bf-far")
+    html.style.setProperty("--bf-dir", to > from ? "1" : "-1")
+    html.style.setProperty(
+      "--bf-shift",
+      `${Math.round(itemW * Math.min(dist, 4 + lg, 9))}px`
+    )
+    html.style.setProperty("--bf-dur", `${Math.min(0.5 + 0.05 * lg, 0.72)}s`)
+  }
+  function clearMotion() {
+    const html = document.documentElement
+    html.classList.remove("bf-near", "bf-far")
+    for (const k of ["--bf-dir", "--bf-shift", "--bf-dur"])
+      html.style.removeProperty(k)
+  }
   async function go(src: string, date: string) {
     if (navigating || (src === doc.key && date === doc.date)) {
       closeSheet()
@@ -294,6 +332,7 @@ export function mountBriefing(
     }
     try {
       if (canAnimateTransition()) {
+        dateMotion(src, date)
         document.documentElement.classList.add("briefingtx")
         const transition = (document as TransitionDocument)
           .startViewTransition!(update)
@@ -304,6 +343,7 @@ export function mountBriefing(
       /* 취소된 라우트는 현재 화면을 유지한다. */
     } finally {
       document.documentElement.classList.remove("briefingtx")
+      clearMotion()
       root.classList.remove("loading")
       root.removeAttribute("aria-busy")
       navigating = false
