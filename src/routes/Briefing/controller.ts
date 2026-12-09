@@ -590,7 +590,7 @@ export function mountBriefing(
   }
   // ── 기간으로 찾기 ──
   const dlg = root.querySelector<HTMLDialogElement>("#rangeDlg")
-  let rs: RangeState = { y: 0, m: 0, start: "", end: "", hover: "" }
+  let rs: RangeState = { y: 0, m: 0, start: "", end: "" }
   let runId = 0
   const monthsFor = (end: string) => {
     const d = new Date(end + "T00:00")
@@ -611,7 +611,9 @@ export function mountBriefing(
       rs.start && rs.end
         ? `${dayLabel(rs.start)} → ${dayLabel(rs.end)} · 수집본 ${n}일`
         : rs.start
-        ? `${dayLabel(rs.start)}부터, 끝날을 고르세요(최대 ${RANGE_MAX_DAYS}일)`
+        ? `${dayLabel(
+            rs.start
+          )} 골랐음 · 다른 날을 누르면 그 사이가 기간이 됩니다(최대 ${RANGE_MAX_DAYS}일)`
         : "첫날을 고르세요"
     ;(one("#rRun") as HTMLButtonElement).disabled = !(rs.start && rs.end)
     if (focused)
@@ -622,11 +624,11 @@ export function mountBriefing(
     const memo = rangeMemo[state.src]
     const input = one("#rq") as HTMLInputElement
     if (memo) {
-      rs = { ...memo.r, hover: "" }
+      rs = { ...memo.r }
       input.value = memo.q
     } else {
       const end = state.date
-      rs = { ...monthsFor(end), start: addDays(end, -6), end, hover: "" }
+      rs = { ...monthsFor(end), start: addDays(end, -6), end }
       input.value = state.q
       one("#rRes").innerHTML = ""
     }
@@ -640,16 +642,17 @@ export function mountBriefing(
   }
   function pickDay(d: string) {
     if (!d) return
-    if (!rs.start || rs.end || d < rs.start) rs = { ...rs, start: d, end: "" }
-    else rs = { ...rs, end: d }
-    rs.hover = ""
+    // 두 번 누르면 순서와 상관없이 앞선 날이 첫날, 뒤 날이 끝날이 된다. 세 번째는 새로 시작
+    if (!rs.start || rs.end) rs = { ...rs, start: d, end: "" }
+    else
+      rs = d < rs.start ? { ...rs, start: d, end: rs.start } : { ...rs, end: d }
     drawRange()
   }
   function preset(v: string) {
     const end = state.today
     const start =
       v === "month" ? end.slice(0, 8) + "01" : addDays(end, -(Number(v) - 1))
-    rs = { ...monthsFor(end), start, end, hover: "" }
+    rs = { ...monthsFor(end), start, end }
     drawRange()
     void runRange()
   }
@@ -657,7 +660,7 @@ export function mountBriefing(
     if (!rs.start || !rs.end) return
     const id = ++runId
     const q = (one("#rq") as HTMLInputElement).value.trim()
-    rangeMemo[state.src] = { r: { ...rs, hover: "" }, q }
+    rangeMemo[state.src] = { r: { ...rs }, q }
     const res = one("#rRes")
     const dates = sourceDates(index, state.src)
       .filter((d) => d >= rs.start && d <= rs.end)
@@ -747,16 +750,6 @@ export function mountBriefing(
     if (q) sessionStorage.setItem(PENDING_Q, q)
     void go(state.src, date)
   }
-  // 고르는 중(첫날만 정함)에는 손이 올라간 날까지 미리 칠해 기간을 보여 준다
-  function rangeHover(event: Event) {
-    if (!rs.start || rs.end || !(event.target instanceof Element)) return
-    const d = event.target.closest<HTMLElement>('[data-act="range-day"]')
-      ?.dataset.d
-    if (d && d !== rs.hover) {
-      rs.hover = d
-      drawRange()
-    }
-  }
   function titleKey(event: KeyboardEvent) {
     const h = (event.target as HTMLElement).closest?.<HTMLElement>(
       '.sections .item > h3[role="button"]'
@@ -775,7 +768,6 @@ export function mountBriefing(
   function rangeBackdrop(event: MouseEvent) {
     if (event.target === dlg) dlg?.close()
   }
-  dlg?.addEventListener("pointerover", rangeHover, { passive: true })
   dlg?.addEventListener("keydown", rangeKey)
   dlg?.addEventListener("click", rangeBackdrop)
 
@@ -830,7 +822,7 @@ export function mountBriefing(
       drawRange()
     } else if (act === "range-preset") preset(el.dataset.v || "")
     else if (act === "range-clear") {
-      rs = { ...rs, start: "", end: "", hover: "" }
+      rs = { ...rs, start: "", end: "" }
       one("#rRes").innerHTML = ""
       drawRange()
     } else if (act === "range-run") void runRange()
@@ -988,7 +980,6 @@ export function mountBriefing(
     disposed = true
     cancelAnimationFrame(frame)
     observer.disconnect()
-    dlg?.removeEventListener("pointerover", rangeHover)
     dlg?.removeEventListener("keydown", rangeKey)
     dlg?.removeEventListener("click", rangeBackdrop)
     if (dlg?.open) dlg.close()
