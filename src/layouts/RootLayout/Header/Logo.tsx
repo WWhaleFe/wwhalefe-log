@@ -28,9 +28,13 @@ const Logo = () => {
     >
       <span className="mark" aria-hidden />
       {CONFIG.blog.title}
-      {router.asPath.startsWith("/briefing") && (
-        <span className="sub">/ briefing</span>
-      )}
+      {/* 늘 그려 두고 여닫기만 해서 Blog ↔ Briefing 전환 때 이 글자만 옆으로 펼쳐지고 접힌다 */}
+      <span
+        className={`sub ${router.asPath.startsWith("/briefing") ? "on" : ""}`}
+        aria-hidden={!router.asPath.startsWith("/briefing")}
+      >
+        <span>/ briefing</span>
+      </span>
     </StyledWrapper>
   )
 }
@@ -39,6 +43,10 @@ export default Logo
 
 const StyledWrapper = styled(Link)`
   view-transition-name: site-logo;
+  /* 모드 전환 때 로고 전체가 사진으로 늘어나며 겹치지 않게, 로고는 그대로 두고 .sub 만 움직인다 */
+  html.modetx & {
+    view-transition-name: none;
+  }
   display: flex;
   gap: 0.5rem;
   align-items: center;
@@ -63,11 +71,31 @@ const StyledWrapper = styled(Link)`
   transition: font-size 0.2s ${({ theme }) => theme.variables.easing};
 
   .sub {
+    display: inline-grid;
+    grid-template-columns: 0fr;
+    margin-left: -0.5rem;
+    opacity: 0;
     font-family: ui-monospace, "SF Mono", monospace;
     font-size: 13px;
     font-weight: 400;
     color: ${({ theme }) => theme.colors.gray11};
     white-space: nowrap;
+    transition: grid-template-columns 0.42s cubic-bezier(0.2, 0, 0, 1),
+      margin-left 0.42s cubic-bezier(0.2, 0, 0, 1), opacity 0.28s ease;
+  }
+  .sub > span {
+    min-width: 0;
+    overflow: hidden;
+    transform: translateX(-0.5rem);
+    transition: transform 0.42s cubic-bezier(0.2, 0, 0, 1);
+  }
+  .sub.on {
+    grid-template-columns: 1fr;
+    margin-left: 0;
+    opacity: 1;
+  }
+  .sub.on > span {
+    transform: none;
   }
   @media (max-width: 767px) {
     .sub {

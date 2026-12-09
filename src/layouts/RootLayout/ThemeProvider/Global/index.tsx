@@ -45,13 +45,18 @@ export const Global = () => {
           animation: 0.2s cubic-bezier(0.2, 0, 0, 1) both bf-vt-fade;
           mix-blend-mode: normal;
         }
-        /* 날짜 줄: 날짜 단추마다 이름(--vt)을 붙여 줄이 밀리면 제자리로 미끄러지고,
-           고른 날짜 알약은 따로 떼어 옛 자리에서 새 자리로 미끄러진다(글자는 그 안에서 겹쳐 바뀜) */
-        html.briefingtx .bf .dates > button {
-          view-transition-name: var(--vt);
+        /* 날짜 줄: 화면 전환 동안 옛 줄 사진은 감추고 새 줄을 실제 화면 그대로 보여 준다.
+           미끄러짐은 controller 가 실제 단추에 직접 준다(줄이 한 덩어리로 움직이게) */
+        html.briefingtx .bf .dates {
+          view-transition-name: bf-dates;
         }
-        html.briefingtx .bf .dates > button.on {
-          view-transition-name: bf-date-on;
+        html.briefingtx::view-transition-group(bf-dates),
+        html.briefingtx::view-transition-new(bf-dates) {
+          animation: none;
+        }
+        html.briefingtx::view-transition-old(bf-dates) {
+          animation: none;
+          opacity: 0;
         }
         html.briefingtx .bf .datenav > .dnav.prev {
           view-transition-name: bf-date-prev;
@@ -59,61 +64,10 @@ export const Global = () => {
         html.briefingtx .bf .datenav > .dnav.next {
           view-transition-name: bf-date-next;
         }
-        html.briefingtx::view-transition-group(*) {
+        html.briefingtx::view-transition-group(bf-date-prev),
+        html.briefingtx::view-transition-group(bf-date-next) {
           animation-duration: 0.34s;
           animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
-        }
-        html.briefingtx::view-transition-old(*):not(:only-child),
-        html.briefingtx::view-transition-new(*):not(:only-child) {
-          height: 100%;
-        }
-        /* 가까운 날: 같은 미끄러짐을 조금 느리고 부드럽게 */
-        html.briefingtx.bf-near::view-transition-group(*) {
-          animation-duration: var(--bf-dur);
-          animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
-        }
-        html.briefingtx.bf-near::view-transition-group(root) {
-          animation-duration: 0.2s;
-        }
-        /* 먼 날: 날짜 줄을 한 장으로 떼어 옛 줄은 짧게 밀려 나가고,
-           새 줄은 거리만큼 떨어진 곳에서 흐릿하게 빠르게 들어와 천천히 멈춘다(앞쪽 속도가 큰 곡선) */
-        html.briefingtx.bf-far .bf .dates > button,
-        html.briefingtx.bf-far .bf .dates > button.on {
-          view-transition-name: none;
-        }
-        html.briefingtx.bf-far .bf .dates {
-          view-transition-name: bf-dates;
-        }
-        html.briefingtx.bf-far::view-transition-group(bf-dates) {
-          animation-duration: var(--bf-dur);
-          clip-path: inset(0 round 9999px);
-        }
-        html.briefingtx.bf-far::view-transition-old(bf-dates) {
-          animation: calc(var(--bf-dur) * 0.55) cubic-bezier(0.4, 0, 1, 1) both
-            bf-reel-out;
-        }
-        html.briefingtx.bf-far::view-transition-new(bf-dates) {
-          animation: var(--bf-dur) cubic-bezier(0.16, 1, 0.3, 1) both bf-reel-in;
-        }
-        @keyframes bf-reel-out {
-          to {
-            transform: translateX(
-              calc(var(--bf-dir) * var(--bf-shift) * -0.6)
-            );
-            filter: blur(2px);
-            opacity: 0;
-          }
-        }
-        @keyframes bf-reel-in {
-          from {
-            transform: translateX(calc(var(--bf-dir) * var(--bf-shift)));
-            filter: blur(3px);
-            opacity: 0.25;
-          }
-          45% {
-            filter: blur(0);
-            opacity: 1;
-          }
         }
         @keyframes bf-vt-fade {
           from {
