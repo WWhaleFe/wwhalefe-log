@@ -1352,17 +1352,23 @@ export const StyledRoot = styled.div`
     font-size: 12px;
     color: var(--t10);
   }
+  /* 닫기: 글자(×) 대신 그림으로 그려 동그라미 한가운데에 맞춘다 */
   .dlg-x {
+    flex: none;
+    display: grid;
+    place-items: center;
     margin-left: auto;
     width: 2rem;
     height: 2rem;
+    padding: 0;
     border-radius: var(--pill);
-    border: 0;
+    border: 1px solid var(--soft-bd);
     background: var(--soft-bg);
     color: var(--t12);
-    font-size: 1.25rem;
-    line-height: 1;
     cursor: pointer;
+  }
+  .dlg-x:hover {
+    background: var(--hover);
   }
   .rpre {
     display: flex;
