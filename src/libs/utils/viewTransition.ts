@@ -6,7 +6,7 @@ type ViewTransition = {
   finished: Promise<void>
 }
 
-type TransitionDocument = Document & {
+export type TransitionDocument = Document & {
   startViewTransition?: (update: () => Promise<void>) => ViewTransition
 }
 
@@ -260,6 +260,12 @@ export const handleLinkClick = (e: MouseEvent<HTMLAnchorElement>) => {
 }
 
 export const handlePopState: PopStateHandler = ({ url, as, options }) => {
+  if (
+    Router.asPath.startsWith("/briefing") ||
+    getPath(as).startsWith("/briefing")
+  )
+    return true
+
   const staysOnSamePost =
     Router.pathname !== FEED_PATH && getPath(Router.asPath) === getPath(as)
   if (staysOnSamePost || !canAnimateTransition()) return true
@@ -300,4 +306,31 @@ export const animateFeedUpdate = (update: () => void) => {
     }
     nameFeedCards()
   })
+}
+
+// 전환의 update 콜백 안에서는 화면 그리기가 멈춰 requestAnimationFrame 이 돌지 않는다.
+// rAF 를 기다리면 4초 뒤 전환이 취소되므로 타이머로 React 의 커밋·effect 를 기다린다.
+export const afterRouteRender = () => delay(RENDER_SETTLE_TIME)
+
+export const navigateMode = async (url: string) => {
+  if (!canAnimateTransition()) return Router.push(url)
+  await Promise.race([
+    Router.prefetch(url).catch(() => {}),
+    delay(PREFETCH_TIMEOUT),
+  ])
+  const html = document.documentElement
+  html.classList.add("modetx")
+  try {
+    const transition = (document as TransitionDocument).startViewTransition!(
+      async () => {
+        await Router.push(url, undefined, { scroll: false })
+        await afterRouteRender()
+        window.scrollTo(0, 0)
+      }
+    )
+    transition.ready.catch(() => {})
+    await transition.finished.catch(() => {})
+  } finally {
+    html.classList.remove("modetx")
+  }
 }

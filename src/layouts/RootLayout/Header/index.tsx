@@ -2,6 +2,7 @@ import NavBar from "./NavBar"
 import Logo from "./Logo"
 import ThemeToggle from "./ThemeToggle"
 import PostViewToggle from "./PostViewToggle"
+import ModeToggle from "./ModeToggle"
 import styled from "@emotion/styled"
 import { useRouter } from "next/router"
 import { useEffect, useState } from "react"
@@ -31,8 +32,17 @@ const Header: React.FC<Props> = ({ fullWidth }) => {
         <div data-full-width={fullWidth} className="container">
           <Logo />
           <div className="nav">
+            <ViewSlot
+              data-visible={router.pathname === "/"}
+              aria-hidden={router.pathname !== "/"}
+              {...(router.pathname !== "/" ? { inert: "" } : {})}
+            >
+              <div>
+                <PostViewToggle />
+              </div>
+            </ViewSlot>
             <ThemeToggle />
-            {router.pathname === "/" && <PostViewToggle />}
+            <ModeToggle />
             <NavBar />
           </div>
         </div>
@@ -92,6 +102,10 @@ const StyledWrapper = styled.div`
     max-width: 1680px;
     height: 3rem;
     margin: 0 auto;
+    @media (max-width: 340px) {
+      padding-left: 0.75rem;
+      padding-right: 0.375rem;
+    }
     &[data-full-width="true"] {
       @media (min-width: 768px) {
         padding-left: 6rem;
@@ -102,6 +116,56 @@ const StyledWrapper = styled.div`
       display: flex;
       gap: 0.5rem;
       align-items: center;
+
+      @media (max-width: 420px) {
+        gap: 0.375rem;
+      }
+      @media (max-width: 380px) {
+        gap: 0.25rem;
+      }
+    }
+  }
+`
+
+const ViewSlot = styled.div`
+  /* 헤더가 좁아도 줄어들어 잘리지 않게 한다(숨길 때만 폭이 0 으로 줄어든다) */
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  margin-right: 0;
+  opacity: 1;
+  transition: grid-template-columns 0.36s
+      ${({ theme }) => theme.variables.easing},
+    margin-right 0.36s ${({ theme }) => theme.variables.easing},
+    opacity 0.36s ${({ theme }) => theme.variables.easing};
+  > div {
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+  }
+  button {
+    transform: scale(1);
+    transition: transform 0.36s ${({ theme }) => theme.variables.easing};
+  }
+  &[data-visible="false"] {
+    grid-template-columns: 0fr;
+    margin-right: -0.5rem;
+    opacity: 0;
+    @media (max-width: 420px) {
+      margin-right: -0.375rem;
+    }
+    @media (max-width: 380px) {
+      margin-right: -0.25rem;
+    }
+    pointer-events: none;
+    button {
+      transform: scale(0.6);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    button {
+      transition: none;
     }
   }
 `

@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { useRouter } from "next/router"
 import { useEffect, useState } from "react"
 import { CONFIG } from "site.config"
 import styled from "@emotion/styled"
@@ -7,6 +8,7 @@ import { handleLinkClick } from "src/libs/utils/viewTransition"
 const SCROLL_TOP_THRESHOLD = 8
 
 const Logo = () => {
+  const router = useRouter()
   const [isAtTop, setIsAtTop] = useState(true)
 
   useEffect(() => {
@@ -26,6 +28,9 @@ const Logo = () => {
     >
       <span className="mark" aria-hidden />
       {CONFIG.blog.title}
+      {router.asPath.startsWith("/briefing") && (
+        <span className="sub">/ briefing</span>
+      )}
     </StyledWrapper>
   )
 }
@@ -40,8 +45,35 @@ const StyledWrapper = styled(Link)`
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: -0.01em;
+  /* 좁은 화면에서도 로고가 두 줄로 꺾이지 않게 한다 */
+  white-space: nowrap;
+  flex-shrink: 0;
+  @media (max-width: 380px) {
+    gap: 0.375rem;
+    font-size: 0.9375rem;
+  }
+  @media (max-width: 340px) {
+    font-size: 0.875rem;
+    /* 320px 대에서는 표시등을 빼 단추들이 헤더 판 안에 들어오게 한다 */
+    .mark {
+      display: none;
+    }
+  }
   color: ${({ theme }) => theme.colors.gray12};
   transition: font-size 0.2s ${({ theme }) => theme.variables.easing};
+
+  .sub {
+    font-family: ui-monospace, "SF Mono", monospace;
+    font-size: 13px;
+    font-weight: 400;
+    color: ${({ theme }) => theme.colors.gray11};
+    white-space: nowrap;
+  }
+  @media (max-width: 767px) {
+    .sub {
+      display: none;
+    }
+  }
 
   /* 로고 앞 라임 표시등: 사이트 전체에서 라임은 이 점과 개수 배지에만 쓴다 */
   .mark {
@@ -55,6 +87,16 @@ const StyledWrapper = styled(Link)`
 
   &[data-at-top="true"] {
     font-size: 1.125rem;
+
+    @media (max-width: 420px) {
+      font-size: 1.0625rem;
+    }
+    @media (max-width: 380px) {
+      font-size: 0.9375rem;
+    }
+    @media (max-width: 340px) {
+      font-size: 0.875rem;
+    }
 
     @media (min-width: 768px) {
       font-size: 1.375rem;

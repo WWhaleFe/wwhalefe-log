@@ -1,5 +1,6 @@
 import styled from "@emotion/styled"
 import Link from "next/link"
+import { MdPersonOutline } from "react-icons/md"
 import { handleLinkClick } from "src/libs/utils/viewTransition"
 
 const NavBar: React.FC = () => {
@@ -9,8 +10,15 @@ const NavBar: React.FC = () => {
       <ul>
         {links.map((link) => (
           <li key={link.id}>
-            <Link href={link.to} onClick={handleLinkClick}>
-              {link.name}
+            <Link
+              href={link.to}
+              onClick={handleLinkClick}
+              aria-label={link.name}
+              title={link.name}
+            >
+              {/* 좁은 화면에서는 글자 대신 아이콘만 보여 헤더 판을 넘지 않게 한다 */}
+              <MdPersonOutline className="icon" aria-hidden />
+              <span className="text">{link.name}</span>
             </Link>
           </li>
         ))}
@@ -30,6 +38,9 @@ const StyledWrapper = styled.div`
     li {
       display: block;
       margin-left: 0.25rem;
+      @media (max-width: 340px) {
+        margin-left: 0;
+      }
       a {
         display: block;
         padding: 0.3125rem 0.875rem;
@@ -40,6 +51,31 @@ const StyledWrapper = styled.div`
         font-weight: 500;
         color: ${({ theme }) => theme.colors.gray12};
         transition: background-color 150ms ${({ theme }) => theme.variables.easing};
+
+        .icon {
+          display: none;
+        }
+
+        @media (max-width: 767px) {
+          display: flex;
+          width: 2rem;
+          height: 2rem;
+          @media (max-width: 340px) {
+            width: 1.75rem;
+            height: 1.75rem;
+          }
+          padding: 0;
+          justify-content: center;
+          align-items: center;
+          font-size: 1rem;
+
+          .icon {
+            display: block;
+          }
+          .text {
+            display: none;
+          }
+        }
 
         :hover {
           ${({ theme }) => theme.surfaces.hover}

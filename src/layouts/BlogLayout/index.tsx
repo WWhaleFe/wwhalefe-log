@@ -89,7 +89,7 @@ const BlogLayout: React.FC<Props> = ({
         </SideSection>
         <SideSection name="all-posts">{allPosts}</SideSection>
       </aside>
-      <div className="mid">
+      <div className="mid" data-main-col>
         {children}
         {showMobilePostLists && (
           <div className="mobile-lists">

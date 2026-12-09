@@ -84,7 +84,8 @@ const StyledWrapper = styled.nav`
   gap: 0.25rem;
   width: min(40rem, calc(100% - 2rem));
   padding: 0.375rem;
-  border-radius: 9999px;
+  /* 두 줄(라벨+제목)이라 알약이면 지나치게 둥글다. 바깥 판 24px, 안쪽 칸은 여백 6px 을 뺀 18px */
+  border-radius: 1.5rem;
   transform: translateX(-50%);
   transition: opacity 0.2s ease, transform 0.2s ease;
   ${({ theme }) => theme.surfaces.glassStrong}
@@ -105,7 +106,7 @@ const StyledWrapper = styled.nav`
     padding: 0.375rem 0.75rem;
     gap: 0.375rem;
     align-items: center;
-    border-radius: 9999px;
+    border-radius: calc(1.5rem - 0.375rem);
     color: ${({ theme }) => theme.colors.gray12};
     cursor: pointer;
 
@@ -128,6 +129,7 @@ const StyledWrapper = styled.nav`
     width: 2.5rem;
     height: 2.5rem;
     padding: 0;
+    border-radius: 9999px;
     justify-content: center;
     ${({ theme }) => theme.surfaces.claySoft}
 
