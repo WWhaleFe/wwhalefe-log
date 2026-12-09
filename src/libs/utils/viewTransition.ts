@@ -308,10 +308,9 @@ export const animateFeedUpdate = (update: () => void) => {
   })
 }
 
-export const afterRouteRender = () =>
-  new Promise<void>((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-  })
+// 전환의 update 콜백 안에서는 화면 그리기가 멈춰 requestAnimationFrame 이 돌지 않는다.
+// rAF 를 기다리면 4초 뒤 전환이 취소되므로 타이머로 React 의 커밋·effect 를 기다린다.
+export const afterRouteRender = () => delay(RENDER_SETTLE_TIME)
 
 export const navigateMode = async (url: string) => {
   if (!canAnimateTransition()) return Router.push(url)

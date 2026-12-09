@@ -1,5 +1,5 @@
 import styled from "@emotion/styled"
-import { useRouter } from "next/router"
+import Router, { useRouter } from "next/router"
 import { useEffect, useState } from "react"
 import { MdArticle, MdViewList } from "react-icons/md"
 import { navigateMode } from "src/libs/utils/viewTransition"
@@ -32,7 +32,8 @@ export default function ModeToggle() {
     } catch {
     } finally {
       setPending(false)
-      setSelected(router.asPath.startsWith("/briefing"))
+      // 이동이 취소되면 알약을 실제 주소 쪽으로 되돌린다(Router 는 늘 최신 주소)
+      setSelected(Router.asPath.startsWith("/briefing"))
     }
   }
   return (
