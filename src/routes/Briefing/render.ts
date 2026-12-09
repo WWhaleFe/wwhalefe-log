@@ -77,6 +77,10 @@ export const OPTS: Record<
     def: "on",
   },
 }
+export const ICON_LL =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l-7 7 7 7M19 5l-7 7 7 7"/></svg>'
+export const ICON_RR =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5l7 7-7 7M5 5l7 7-7 7"/></svg>'
 export const ICON_L =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>'
 export const ICON_R =
@@ -417,6 +421,17 @@ export function barHTML(index: BriefingIndex, state: BriefingState) {
         }</span></button>`
     )
     .join("")
+  // 1주 단위 이동: 7일 앞뒤 날짜에서 가장 가까운 수집본(없으면 그쪽 끝 날짜)
+  const back7 = addDays(date, -7),
+    fwd7 = addDays(date, 7)
+  const weekBack =
+    at > 0
+      ? dates.filter((d) => d <= back7).slice(-1)[0] || dates[0]
+      : undefined
+  const weekFwd =
+    at >= 0 && at < dates.length - 1
+      ? dates.find((d) => d >= fwd7) || dates[dates.length - 1]
+      : undefined
   const arrow = (
     d: string | undefined,
     cls: string,
@@ -433,6 +448,11 @@ export function barHTML(index: BriefingIndex, state: BriefingState) {
       ? index.sources.length
       : Math.ceil(index.sources.length / 2)
   }">${tabs}</div><div class="datenav">${arrow(
+    weekBack,
+    "wprev",
+    ICON_LL,
+    "1주 전"
+  )}${arrow(
     dates[at - 1],
     "prev",
     ICON_L,
@@ -442,7 +462,7 @@ export function barHTML(index: BriefingIndex, state: BriefingState) {
     "next",
     ICON_R,
     "다음 날"
-  )}<button class="todaybtn" ${
+  )}${arrow(weekFwd, "wnext", ICON_RR, "1주 후")}<button class="todaybtn" ${
     date === today || !dates.includes(today)
       ? "disabled"
       : `data-act="go" data-date="${today}"`

@@ -255,11 +255,20 @@ export const StyledRoot = styled.div`
   .dnav:hover:not(:disabled) {
     transform: translateX(var(--nudge, 0));
   }
-  .dnav.prev {
+  .dnav.prev,
+  .dnav.wprev {
     --nudge: -2px;
   }
-  .dnav.next {
+  .dnav.next,
+  .dnav.wnext {
     --nudge: 2px;
+  }
+  /* 좁은 폰(360px 미만)에서는 날짜 칸이 너무 좁아지므로 1주 단추를 뺀다 */
+  @media (max-width: 359px) {
+    .dnav.wprev,
+    .dnav.wnext {
+      display: none;
+    }
   }
   .dnav:disabled {
     opacity: 0.35;
@@ -1453,13 +1462,32 @@ export const StyledRoot = styled.div`
     border-radius: var(--pill);
     background: var(--today);
   }
-  .rgrid button:not(:disabled):not(.s):not(.e):hover {
+  .rgrid button:not(:disabled):not(.s):not(.e):not(.in):hover {
     background: var(--hover);
     border-radius: var(--pill);
   }
   /* 기간: 사이는 옅은 띠, 첫날·끝날은 먹색 알약(호텔 예약 달력처럼 이어 칠함) */
+  .rgrid {
+    --band: color-mix(in srgb, var(--accent) 38%, transparent);
+  }
   .rgrid button.in {
-    background: var(--well-bg);
+    background: var(--band);
+    color: var(--t12);
+    border-radius: 0;
+  }
+  /* 줄 끝(토)·줄 처음(일)에서는 띠 끝을 둥글게 마감 */
+  .rgrid button.in:nth-child(7n + 7) {
+    border-radius: 0 var(--pill) var(--pill) 0;
+  }
+  .rgrid button.in:nth-child(7n + 1) {
+    border-radius: var(--pill) 0 0 var(--pill);
+  }
+  /* 달의 첫날·마지막 날에서도 띠 끝을 둥글게 */
+  .rgrid span + button.in {
+    border-radius: var(--pill) 0 0 var(--pill);
+  }
+  .rgrid button.in:last-child {
+    border-radius: 0 var(--pill) var(--pill) 0;
   }
   .rgrid button.s,
   .rgrid button.e {
@@ -1469,10 +1497,14 @@ export const StyledRoot = styled.div`
     box-shadow: var(--pill-sh);
   }
   .rgrid button.s:not(.e) {
-    box-shadow: var(--pill-sh), 1.125rem 0 0 0 var(--well-bg);
+    box-shadow: var(--pill-sh), 1.25rem 0 0 0 var(--band);
   }
   .rgrid button.e:not(.s) {
-    box-shadow: var(--pill-sh), -1.125rem 0 0 0 var(--well-bg);
+    box-shadow: var(--pill-sh), -1.25rem 0 0 0 var(--band);
+  }
+  .rgrid button.s:nth-child(7n + 7),
+  .rgrid button.e:nth-child(7n + 1) {
+    box-shadow: var(--pill-sh);
   }
   .rgrid button.s::after,
   .rgrid button.e::after {
