@@ -143,7 +143,9 @@ export function cardHTML(b: BriefingCard, counter = { n: 0 }) {
     ? `<ul class="notes">${b.notes.map((n) => `<li>${n}</li>`).join("")}</ul>`
     : ""
   const onlyNo = !b.kind && !b.svc && !b.date
-  return `<article class="item" ${t ? `data-tone="${t}"` : ""}><div class="top${
+  return `<article class="item" ${t ? `data-tone="${t}"` : ""}${
+    b.f?.length ? ` data-f="${b.f.join(" ")}"` : ""
+  }><div class="top${
     onlyNo ? " only-no" : ""
   }">${top}</div><h3>${b.title}</h3>${
     b.orig ? `<p class="orig">${esc(b.orig)}</p>` : ""
@@ -198,7 +200,7 @@ export function tilesHTML(index: BriefingIndex, d: BriefingDoc) {
     return d.sections
       .map(
         (s, i) =>
-          `<button class="tile" data-act="jump" data-i="${i}"><div class="k">${esc(
+          `<button type="button" class="tile" data-act="tile" data-tile="s:${i}" aria-pressed="false"><div class="k">${esc(
             s.name
           )}</div><div class="n">${s.count}<small>${
             index.sources.find((s) => s.key === d.key)!.unit
@@ -207,12 +209,19 @@ export function tilesHTML(index: BriefingIndex, d: BriefingDoc) {
       .join("")
   return d.summary
     .map(
-      (x) =>
-        `<div class="tile ${x.alert ? "alert" : ""}"><div class="k">${
+      (x, i) => {
+        // 해당 소식을 찾은 칸만 누르는 필터가 된다(새 기사 n건처럼 원문 수인 칸은 숫자만)
+        const on = x.filter && x.n > 0
+        const tag = on ? "button" : "div"
+        const attrs = on
+          ? ` type="button" data-act="tile" data-tile="f:${i}" aria-pressed="false"`
+          : ""
+        return `<${tag} class="tile ${x.alert ? "alert" : ""}"${attrs}><div class="k">${
           x.alert ? '<span class="dot red"></span>' : ""
         }${esc(x.label)}</div><div class="n">${
           x.n
-        }<small>건</small></div></div>`
+        }<small>건</small></div></${tag}>`
+      }
     )
     .join("")
 }
@@ -220,15 +229,25 @@ export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
   const list =
     index.sources.find((s) => s.key === d.key)!.tiles !== "summary" ||
     !d.summary.length
-      ? d.sections.map((s) => ({ label: s.name, n: s.count, alert: false }))
-      : d.summary.slice(0, 5)
+      ? d.sections.map((s, i) => ({
+          label: s.name,
+          n: s.count,
+          alert: false,
+          tile: s.count ? `s:${i}` : "",
+        }))
+      : d.summary.slice(0, 5).map((x, i) => ({
+          ...x,
+          tile: x.filter && x.n > 0 ? `f:${i}` : "",
+        }))
+  // 머리가 접혀도 같은 필터를 쓸 수 있게 작은 칸도 단추로 만든다
   return list
-    .map(
-      (x, i) =>
-        `<span class="${x.alert ? "alert" : ""} ${i > 3 ? "opt-c" : ""}">${esc(
-          x.label
-        )}<em>${x.n}</em></span>`
-    )
+    .map((x, i) => {
+      const cls = `${x.alert ? "alert" : ""} ${i > 3 ? "opt-c" : ""}`
+      const inner = `${esc(x.label)}<em>${x.n}</em>`
+      return x.tile
+        ? `<button type="button" class="${cls}" data-act="tile" data-tile="${x.tile}" aria-pressed="false">${inner}</button>`
+        : `<span class="${cls}">${inner}</span>`
+    })
     .join("")
 }
 export function tocHTML(d: BriefingDoc) {
@@ -283,8 +302,8 @@ export function pageHTML(
     state.date
   } (${wdl}) · ${d.time} 수집 · ${index.dates[state.src]?.[state.date] || 0}${
     m.unit
-  }</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
-      <div class="mini" aria-hidden="true">${miniHTML(index, d)}</div>
+  }</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span><button type="button" class="fchip" id="fchip" data-act="tile-clear" hidden></button></div>
+      <div class="mini" id="mini">${miniHTML(index, d)}</div>
       <div class="grow">
         <div>
           <div class="when when-m mono">${state.date} (${wdl}) · ${

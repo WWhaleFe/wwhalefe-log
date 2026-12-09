@@ -2,6 +2,15 @@ import { readFile } from "fs/promises"
 import path from "path"
 import { BriefingDoc, BriefingIndex } from "./types"
 
+export const DEFAULT_DATA_URL =
+  "https://raw.githubusercontent.com/WWhaleFe/briefing-data/main"
+
+// 브라우저가 날짜를 바꿀 때 직접 읽을 주소. 로컬 폴더 모드에서는 null(서버 경로로 이동)
+export const clientDataURL = () =>
+  process.env.BRIEFING_DATA_DIR
+    ? null
+    : (process.env.BRIEFING_DATA_URL || DEFAULT_DATA_URL).replace(/\/$/, "")
+
 async function readJSON<T>(file: string, fixture?: string): Promise<T | null> {
   try {
     if (process.env.BRIEFING_DATA_DIR) {
@@ -15,9 +24,7 @@ async function readJSON<T>(file: string, fixture?: string): Promise<T | null> {
       }
       return JSON.parse(json) as T
     }
-    const base =
-      process.env.BRIEFING_DATA_URL ||
-      "https://raw.githubusercontent.com/WWhaleFe/briefing-data/main"
+    const base = process.env.BRIEFING_DATA_URL || DEFAULT_DATA_URL
     const response = await fetch(`${base.replace(/\/$/, "")}/${file}`, {
       signal: AbortSignal.timeout(10000),
     })

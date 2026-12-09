@@ -31,30 +31,26 @@ export const Global = () => {
         html.bf-no-kw .bf .legend > span:not(.off) {
           opacity: 0.55;
         }
-        html.briefingtx::view-transition-old(root),
-        html.briefingtx::view-transition-new(root) {
+        /* 날짜·출처 전환: 판들은 그대로 두고 화면 한 장으로 0.2초 동안 새 내용만 겹쳐 떠오르게 한다.
+           (기본 겹침 plus-lighter 는 같은 자리의 밝은 색을 더해 번쩍이므로 normal 로 덮는다.
+            본문을 따로 이름 붙이면 길이가 다른 본문 스냅숏이 늘어나 보여 화면 한 장만 쓴다) */
+        html.briefingtx .bf :is(.srcbar, .hero, .layout) {
+          view-transition-name: none;
+        }
+        html.briefingtx::view-transition-old(root) {
           animation: none;
+          mix-blend-mode: normal;
         }
-        html:not(.modetx)::view-transition-old(brief-body) {
-          animation: 0.18s ${SPRING_EASING} both bf-vt-out;
+        html.briefingtx::view-transition-new(root) {
+          animation: 0.2s cubic-bezier(0.2, 0, 0, 1) both bf-vt-fade;
+          mix-blend-mode: normal;
         }
-        html:not(.modetx)::view-transition-new(brief-body) {
-          animation: 0.32s ${SPRING_EASING} 0.06s both bf-vt-in;
+        html.briefingtx::view-transition-group(*) {
+          animation-duration: 0.2s;
         }
-        ::view-transition-group(brief-hero) {
-          animation-duration: 0.3s;
-          animation-timing-function: ${SPRING_EASING};
-        }
-        @keyframes bf-vt-out {
-          to {
-            opacity: 0;
-            transform: translateY(-6px);
-          }
-        }
-        @keyframes bf-vt-in {
+        @keyframes bf-vt-fade {
           from {
             opacity: 0;
-            transform: translateY(10px);
           }
         }
         html.modetx [data-main-col],

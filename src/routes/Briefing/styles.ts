@@ -463,9 +463,81 @@ export const StyledRoot = styled.div`
     background: var(--soft-bg);
     box-shadow: var(--soft-sh);
   }
+  button.tile {
+    font: inherit;
+    color: inherit;
+    min-width: 0;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease,
+      box-shadow 0.2s ease;
+  }
   button.tile:hover {
     background: var(--hover);
   }
+  /* 누른 칸은 먹색 알약처럼 뒤집고, 나머지는 살짝 물러나 지금 거르는 기준이 보이게 한다 */
+  button.tile[aria-pressed="true"] {
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    border-color: transparent;
+    box-shadow: var(--pill-sh);
+  }
+  button.tile[aria-pressed="true"] .k,
+  button.tile[aria-pressed="true"] .n small {
+    color: inherit;
+    opacity: 0.8;
+  }
+  .tiles.has-on .tile:not([aria-pressed="true"]) {
+    opacity: 0.6;
+  }
+  button.tile:focus-visible,
+  .mini button:focus-visible,
+  .fchip:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .mini button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0.1875rem 0.5rem;
+    margin: 0 -0.5rem;
+    border-radius: var(--pill);
+    cursor: pointer;
+  }
+  .mini button:hover {
+    background: var(--hover);
+  }
+  .mini button[aria-pressed="true"] {
+    margin: 0;
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+  }
+  .mini button[aria-pressed="true"] em {
+    color: inherit;
+  }
+  /* 거르는 중 표시: 머리가 접혀도(모바일 포함) 보이고, 누르면 해제된다 */
+  .fchip {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    flex: none;
+    margin-left: 0.125rem;
+    padding: 0.1875rem 0.625rem;
+    border: 0;
+    border-radius: var(--pill);
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .fchip[hidden] {
+    display: none;
+  }
+
   .tile .k {
     font-size: 0.875rem;
     color: var(--t11);
@@ -1142,6 +1214,18 @@ export const StyledRoot = styled.div`
   .srcl.long {
     flex-direction: column;
     align-items: flex-start;
+  }
+  /* 날짜 데이터를 기다리는 동안: 0.15초가 넘을 때만 본문을 살짝 흐린다(빠르면 깜빡이지 않게) */
+  #page {
+    transition: opacity 0.2s ease;
+  }
+  &.loading #page {
+    opacity: 0.55;
+    transition-delay: 0.15s;
+  }
+  /* 칸 필터 중에는 소제목·안내·링크 목록을 감추고 걸린 소식만 남긴다 */
+  &.tile-on .sections :is(h3.sub, h4.sub, .note, .lk) {
+    display: none;
   }
   details.more {
     margin-top: 1em;

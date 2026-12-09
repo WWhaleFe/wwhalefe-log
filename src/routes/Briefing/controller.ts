@@ -1,4 +1,3 @@
-import Router from "next/router"
 import { BriefingProps } from "src/libs/briefing/types"
 import {
   briefingURL,
@@ -13,10 +12,15 @@ import {
 } from "src/libs/utils/viewTransition"
 import { barHTML, calHTML, optHTML, initialState, OPTS, STORE } from "./render"
 
-type Options = BriefingProps & { navigate: (url: string) => Promise<boolean> }
+type Options = BriefingProps & {
+  // 그 날짜 데이터를 받아 둔다(이미 받았으면 바로 끝난다)
+  preload: (src: string, date: string) => Promise<boolean>
+  // 화면을 그 날짜로 바꾼다. 바뀌면 true
+  show: (src: string, date: string) => Promise<boolean>
+}
 export function mountBriefing(
   root: HTMLElement,
-  { index, doc, navigate }: Options
+  { index, doc, preload, show }: Options
 ) {
   const state = initialState(doc, koreaToday())
   const one = (s: string) => root.querySelector<HTMLElement>(s)!
@@ -46,6 +50,8 @@ export function mountBriefing(
     // 투명해진 머리 안 링크가 키보드 포커스를 가져가지 않게 한다.
     const grow = hero.querySelector<HTMLElement>(".grow")
     grow?.toggleAttribute("inert", p > 0.4)
+    // 접힌 머리의 작은 칸 필터는 보일 때만 누를 수 있다
+    root.querySelector<HTMLElement>("#mini")?.toggleAttribute("inert", p < 0.6)
     one("#veil").style.height = `${
       hero.getBoundingClientRect().top + H - shrink - 4
     }px`
@@ -116,6 +122,35 @@ export function mountBriefing(
     curSec = -1
     onScroll()
   }
+  // 요약 칸 필터: "f:번호"(요약 칸) 또는 "s:번호"(분야). 빈 값이면 없음
+  let tile = ""
+  const tileOK = (item: HTMLElement) => {
+    if (!tile) return true
+    const [kind, v] = tile.split(":")
+    if (kind === "s") return item.closest<HTMLElement>(".sec")?.dataset.i === v
+    return (item.dataset.f || "").split(" ").includes(v)
+  }
+  function setTile(next: string) {
+    tile = tile === next ? "" : next
+    all('[data-act="tile"]').forEach((b) =>
+      b.setAttribute("aria-pressed", String(!!tile && b.dataset.tile === tile))
+    )
+    all(".tiles").forEach((t) => t.classList.toggle("has-on", !!tile))
+    const chip = root.querySelector<HTMLButtonElement>("#fchip")
+    if (chip) {
+      const label = root.querySelector<HTMLElement>(
+        `.tiles [data-tile="${tile}"] .k`
+      )?.textContent
+      chip.hidden = !tile
+      chip.textContent = tile ? `${label || ""}만 보는 중 ×` : ""
+      chip.setAttribute("aria-label", `${label || ""} 필터 해제`)
+    }
+    root.classList.toggle("tile-on", !!tile)
+    filter(state.q)
+    // 본문이 머리 아래로 지나가 있었다면 걸러진 목록의 첫머리로 올린다
+    if (window.scrollY > collapseAt())
+      window.scrollTo({ top: collapseAt(), behavior: behavior() })
+  }
   function filter(q: string) {
     state.q = q
     const term = q.trim().toLowerCase()
@@ -129,16 +164,20 @@ export function mountBriefing(
       let any = false
       section.querySelectorAll<HTMLElement>(".item").forEach((item) => {
         const ok =
-          !term || (item.textContent || "").toLowerCase().includes(term)
+          tileOK(item) &&
+          (!term || (item.textContent || "").toLowerCase().includes(term))
         item.classList.toggle("hide", !ok)
         any ||= ok
       })
       section
         .querySelectorAll<HTMLDetailsElement>("details.more")
         .forEach((d) => {
-          if (term) d.open = !!d.querySelector(".item:not(.hide)")
+          const has = !!d.querySelector(".item:not(.hide)")
+          if (term || tile) d.open = has
+          // 필터 중에는 걸린 소식이 없는 접힌 묶음(수집 원문 등)을 감춘다
+          d.classList.toggle("hide", !!tile && !has)
         })
-      section.classList.toggle("hide", !!term && !any)
+      section.classList.toggle("hide", (!!term || !!tile) && !any)
     })
     curSec = -1
     trackSection()
@@ -211,8 +250,12 @@ export function mountBriefing(
     const collapsed = collapseAt() > 0 && window.scrollY >= collapseAt() - 2,
       keepY = window.scrollY
     closeSheet()
+    // 데이터가 늦으면(0.15초 넘게) 본문을 살짝 흐리게 해 눌렸다는 것을 알린다
+    root.classList.add("loading")
+    root.setAttribute("aria-busy", "true")
+    await preload(src, date)
     const update = async () => {
-      const completed = await navigate(briefingURL(src, date))
+      const completed = await show(src, date)
       if (!completed) return
       await afterRouteRender()
       const next = document.querySelector<HTMLElement>(".bf")
@@ -233,6 +276,8 @@ export function mountBriefing(
       /* 취소된 라우트는 현재 화면을 유지한다. */
     } finally {
       document.documentElement.classList.remove("briefingtx")
+      root.classList.remove("loading")
+      root.removeAttribute("aria-busy")
       navigating = false
     }
   }
@@ -261,7 +306,9 @@ export function mountBriefing(
       const src = el.dataset.src || state.src,
         date = el.dataset.date || closestDate(index, src, state.date)
       if (date) void go(src, date)
-    } else if (act === "jump")
+    } else if (act === "tile") setTile(el.dataset.tile || "")
+    else if (act === "tile-clear") setTile(tile)
+    else if (act === "jump")
       one("#sec-" + el.dataset.i)?.scrollIntoView({ behavior: behavior() })
     else if (act === "top") window.scrollTo({ top: 0, behavior: behavior() })
     else if (act === "keyword") {
@@ -351,17 +398,29 @@ export function mountBriefing(
   } catch {}
   const dates = sourceDates(index, doc.key),
     at = dates.indexOf(doc.date)
-  const prefetch = [dates[at - 1], dates[at + 1]]
+  // 앞뒤 날짜와 같은 날의 다른 출처는 미리 받아 둔다
+  const prefetch: [string, string][] = [dates[at - 1], dates[at + 1]]
     .filter(Boolean)
-    .map((date) => briefingURL(doc.key, date))
+    .map((date) => [doc.key, date])
   index.sources.forEach((s) => {
     if (
       s.key !== doc.key &&
       Object.prototype.hasOwnProperty.call(index.dates[s.key] || {}, doc.date)
     )
-      prefetch.push(briefingURL(s.key, doc.date))
+      prefetch.push([s.key, doc.date])
   })
-  prefetch.forEach((url) => void Router.prefetch(url).catch(() => {}))
+  prefetch.forEach(([src, date]) => void preload(src, date))
+  // 날짜·출처 단추에 손가락·마우스가 올라가면 그 데이터도 먼저 받는다
+  function warm(event: Event) {
+    if (!(event.target instanceof Element)) return
+    const el = event.target.closest<HTMLElement>('[data-act="go"]')
+    if (!el || !root.contains(el)) return
+    const src = el.dataset.src || state.src,
+      date = el.dataset.date || closestDate(index, src, state.date)
+    if (date) void preload(src, date)
+  }
+  root.addEventListener("pointerover", warm, { passive: true })
+  root.addEventListener("pointerdown", warm, { passive: true })
   root.addEventListener("click", handle)
   root.addEventListener("input", handle)
   root.addEventListener("change", handle)
@@ -379,6 +438,8 @@ export function mountBriefing(
     disposed = true
     cancelAnimationFrame(frame)
     observer.disconnect()
+    root.removeEventListener("pointerover", warm)
+    root.removeEventListener("pointerdown", warm)
     root.removeEventListener("click", handle)
     root.removeEventListener("input", handle)
     root.removeEventListener("change", handle)
