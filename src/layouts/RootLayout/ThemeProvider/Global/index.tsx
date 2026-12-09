@@ -45,8 +45,27 @@ export const Global = () => {
           animation: 0.2s cubic-bezier(0.2, 0, 0, 1) both bf-vt-fade;
           mix-blend-mode: normal;
         }
+        /* 날짜 줄: 날짜 단추마다 이름(--vt)을 붙여 줄이 밀리면 제자리로 미끄러지고,
+           고른 날짜 알약은 따로 떼어 옛 자리에서 새 자리로 미끄러진다(글자는 그 안에서 겹쳐 바뀜) */
+        html.briefingtx .bf .dates > button {
+          view-transition-name: var(--vt);
+        }
+        html.briefingtx .bf .dates > button.on {
+          view-transition-name: bf-date-on;
+        }
+        html.briefingtx .bf .datenav > .dnav.prev {
+          view-transition-name: bf-date-prev;
+        }
+        html.briefingtx .bf .datenav > .dnav.next {
+          view-transition-name: bf-date-next;
+        }
         html.briefingtx::view-transition-group(*) {
-          animation-duration: 0.2s;
+          animation-duration: 0.34s;
+          animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+        }
+        html.briefingtx::view-transition-old(*):not(:only-child),
+        html.briefingtx::view-transition-new(*):not(:only-child) {
+          height: 100%;
         }
         @keyframes bf-vt-fade {
           from {

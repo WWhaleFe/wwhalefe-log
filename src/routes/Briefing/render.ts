@@ -388,7 +388,7 @@ export function barHTML(index: BriefingIndex, state: BriefingState) {
           d === today ? "today" : ""
         } ${near.has(d) ? "" : "old"}" ${
           d === date ? 'aria-current="date"' : ""
-        } data-act="go" data-date="${d}" aria-label="${d}${
+        } data-act="go" data-date="${d}" style="--vt:bfd-${d}" aria-label="${d}${
           d === today ? " 오늘" : ""
         }">${d.slice(5)} <span class="wd">${
           d === today ? "오늘" : WD[new Date(d + "T00:00").getDay()]

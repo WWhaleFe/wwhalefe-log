@@ -339,6 +339,13 @@ export const StyledRoot = styled.div`
     font-size: 12px;
     opacity: 0.7;
   }
+  /* 고른 날짜는 먹색 알약에 굵은 글자로 한 번 더 강조한다 */
+  .dates > button.on {
+    font-weight: 700;
+  }
+  .dates > button.on .wd {
+    opacity: 1;
+  }
   .only-m {
     display: none !important;
   }
