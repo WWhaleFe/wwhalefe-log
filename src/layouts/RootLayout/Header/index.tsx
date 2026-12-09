@@ -76,7 +76,8 @@ const StyledWrapper = styled.div`
   position: sticky;
   top: 0.75rem;
   width: calc(100% - 2rem);
-  max-width: 1680px;
+  /* 본문(최대 1680px, 좌우 1rem 여백)과 같은 끝선에서 멈춘다 */
+  max-width: calc(1680px - 2rem);
   margin: 0.75rem auto 0;
   border-radius: 1.5rem;
   ${({ theme }) => theme.surfaces.bar}
