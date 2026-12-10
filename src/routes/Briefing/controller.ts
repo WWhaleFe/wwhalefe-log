@@ -450,6 +450,38 @@ export function mountBriefing(
     curSec = -1
     trackSection()
   }
+  // 보기 설정 값 바꾸기: 알약은 날짜 줄처럼 거리에 따라 380~560ms 동안 미끄러진다
+  function setOpt(key: string, i: number) {
+    const o = OPTS[key],
+      from = o.vals.indexOf(state.opt[key])
+    if (i < 0 || i >= o.vals.length || i === from) return
+    state.opt[key] = o.vals[i]
+    try {
+      localStorage.setItem(STORE, JSON.stringify(state.opt))
+    } catch {}
+    const dur = Math.min(380 + 60 * Math.abs(i - from), 560)
+    all(`.tog[data-k="${key}"]`).forEach((t) => {
+      t.style.setProperty("--dur", `${dur}ms`)
+      t.style.setProperty("--i", String(i))
+      t.querySelectorAll(".l").forEach((l, j) => {
+        l.classList.toggle("on", j === i)
+        if (l.getAttribute("role") === "radio")
+          l.setAttribute("aria-checked", String(j === i))
+      })
+      if (o.vals.length < 3)
+        t.setAttribute(
+          "aria-label",
+          `${o.label}: ${o.names[i]}. 누르면 다음 값`
+        )
+    })
+    all(`.arr[data-k="${key}"]`).forEach((b) =>
+      b.toggleAttribute(
+        "disabled",
+        Number(b.dataset.d) < 0 ? i <= 0 : i >= o.vals.length - 1
+      )
+    )
+    applyOpt(true)
+  }
   function closeSheet() {
     const sheet = one("#sheet")
     sheet.classList.remove("open")
@@ -951,25 +983,18 @@ export function mountBriefing(
       state.cal = [d.getFullYear(), d.getMonth()]
       drawCal()
     } else if (act === "cycle") {
-      const key = el.dataset.k!,
-        o = OPTS[key]
-      state.opt[key] =
-        o.vals[(o.vals.indexOf(state.opt[key]) + 1) % o.vals.length]
-      try {
-        localStorage.setItem(STORE, JSON.stringify(state.opt))
-      } catch {}
-      all(`.tog[data-k="${key}"]`).forEach((t) => {
-        const i = o.vals.indexOf(state.opt[key])
-        t.style.setProperty("--i", String(i))
-        t.querySelectorAll(".l").forEach((l, j) =>
-          l.classList.toggle("on", j === i)
-        )
-        t.setAttribute(
-          "aria-label",
-          `${o.label}: ${o.names[i]}. 누르면 다음 값`
-        )
-      })
-      applyOpt(true)
+      const o = OPTS[el.dataset.k!]
+      setOpt(
+        el.dataset.k!,
+        (o.vals.indexOf(state.opt[el.dataset.k!]) + 1) % o.vals.length
+      )
+    } else if (act === "opt-set") setOpt(el.dataset.k!, Number(el.dataset.i))
+    else if (act === "opt-step") {
+      const o = OPTS[el.dataset.k!]
+      setOpt(
+        el.dataset.k!,
+        o.vals.indexOf(state.opt[el.dataset.k!]) + Number(el.dataset.d)
+      )
     } else if (act === "reset") {
       Object.entries(OPTS).forEach(([k, o]) => (state.opt[k] = o.def))
       try {

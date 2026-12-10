@@ -1088,7 +1088,7 @@ export const StyledRoot = styled.div`
     background: var(--pill-bg);
     box-shadow: var(--pill-sh);
     transform: translateX(calc(100% * var(--i)));
-    transition: transform 0.32s var(--ease);
+    transition: transform var(--dur, 380ms) cubic-bezier(0.4, 0, 0.2, 1);
   }
   .tog .l {
     position: relative;
@@ -1098,11 +1098,13 @@ export const StyledRoot = styled.div`
     font-size: 12.5px;
     font-weight: 500;
     color: var(--t11);
-    transition: color 0.25s var(--ease);
+    transition: color calc(var(--dur, 380ms) * 0.4) var(--ease);
     line-height: 1;
   }
+  /* 날짜 줄처럼 알약이 거의 도착했을 때 글자색을 바꾼다 */
   .tog .l.on {
     color: var(--pill-fg);
+    transition-delay: calc(var(--dur, 380ms) * 0.5);
   }
   .tog .l.f1 {
     font-size: 12px;
@@ -1115,6 +1117,65 @@ export const StyledRoot = styled.div`
   }
   .tog:hover .l:not(.on) {
     color: var(--t12);
+  }
+  /* 값이 셋 이상인 토글: 양옆 화살표 + 값마다 누르는 단추 */
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  .stepper .tog {
+    width: 7.25rem;
+  }
+  /* 두 칸 토글도 화살표 달린 줄과 양끝선을 맞춘다 */
+  .opt > .tog {
+    width: calc(7.25rem + 48px);
+  }
+  .stepper .arr {
+    width: 22px;
+    height: 1.875rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--pill);
+    background: none;
+    color: var(--t11);
+    cursor: pointer;
+    transition: color 0.2s var(--ease), background-color 0.2s var(--ease),
+      opacity 0.2s var(--ease);
+  }
+  .stepper .arr svg {
+    width: 14px;
+    height: 14px;
+  }
+  .stepper .arr:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--t12);
+  }
+  .stepper .arr:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .tog.multi .l {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .tog.multi:hover .l:not(.on) {
+    color: var(--t11);
+  }
+  .tog.multi .l:not(.on):hover {
+    color: var(--t12);
+  }
+  .tog.multi .l:focus-visible,
+  .stepper .arr:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .saved {
     margin: 0.5rem 0.125rem 0;
@@ -2117,6 +2178,17 @@ export const StyledRoot = styled.div`
     width: 11.5rem;
     height: 2.25rem;
   }
+  .sheet .stepper .tog {
+    width: 10rem;
+  }
+  .sheet .opt > .tog {
+    width: calc(10rem + 60px);
+  }
+  .sheet .stepper .arr {
+    display: flex;
+    width: 28px;
+    height: 2.25rem;
+  }
   /* 떠 있는 필터 단추: 필터가 걸려 있으면 라임 점 */
   .fab .fab-flt {
     position: relative;
@@ -2182,8 +2254,13 @@ export const StyledRoot = styled.div`
     .layout {
       grid-template-columns: 200px minmax(0, 1fr) 200px;
     }
-    .tog {
+    .tog,
+    .stepper .tog,
+    .opt > .tog {
       width: 8.25rem;
+    }
+    .stepper .arr {
+      display: none;
     }
   }
   @media (max-width: 1180px) {
