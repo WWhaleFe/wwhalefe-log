@@ -91,6 +91,8 @@ export const ICON_CAL =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>'
 export const ICON_OPT =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'
+export const ICON_FILTER =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>'
 export const svgUp =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>'
 
@@ -271,7 +273,7 @@ export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
         }))
   // 머리가 접혀도 같은 필터를 쓸 수 있게 작은 칸도 단추로 만든다. 키워드 and/or 토글은 칸 바로 왼쪽에 둔다
   return (
-    (d.keywords.length ? kwModeHTML() : "") +
+    kwModeHTML() +
     list
       .map((x) => {
         const cls = x.alert ? "alert" : ""
@@ -283,9 +285,12 @@ export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
       .join("")
   )
 }
-// 오늘의 키워드를 and/or 로 거는 토글(머리 큰 쪽·접힌 쪽 모두 쓴다)
+// 걸린 필터(칸·키워드·검색어)를 한 번에 푸는 단추. 걸린 것이 없으면 흐리게 막힌다
+export const resetHTML = () =>
+  `<button type="button" class="freset" data-act="clear-all" disabled>초기화</button>`
+// 고른 칸·키워드를 and/or 로 거는 토글(머리 큰 쪽·접힌 쪽·모바일 필터 창에서 쓴다)
 export const kwModeHTML = () =>
-  `<span class="kwmode" role="group" aria-label="키워드 조건"><button type="button" data-act="kw-mode" data-mode="and" aria-pressed="false" title="고른 키워드가 모두 들어간 소식">AND</button><button type="button" data-act="kw-mode" data-mode="or" aria-pressed="true" title="고른 키워드 중 하나라도 들어간 소식">OR</button></span>`
+  `<span class="kwmode" role="group" aria-label="필터 조건"><button type="button" data-act="kw-mode" data-mode="and" aria-pressed="false" title="고른 칸·키워드를 모두 만족하는 소식">AND</button><button type="button" data-act="kw-mode" data-mode="or" aria-pressed="true" title="고른 칸·키워드 중 하나라도 만족하는 소식">OR</button></span>`
 export function tocHTML(d: BriefingDoc) {
   return d.sections
     .map(
@@ -340,11 +345,11 @@ export function pageHTML(
     index.dates[state.src]?.[state.date] || 0
   }${m.unit}</span>${refText(
     d
-  )}</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
+  )}</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span><span class="rowmode">${resetHTML()}${kwModeHTML()}</span></div>
       <div class="mini" id="mini">${miniHTML(index, d)}</div>
       ${
         d.keywords.length
-          ? `<div class="mkw" id="mkw"><span class="lab">키워드</span>${d.keywords
+          ? `<div class="mkw" id="mkw">${resetHTML()}<span class="lab">키워드</span>${d.keywords
               .map(
                 (k) =>
                   `<button type="button" class="kw" data-act="keyword" data-k="${esc(
@@ -367,7 +372,7 @@ export function pageHTML(
     .join("")}</div>
           ${
             d.keywords.length
-              ? `<div class="kws"><span class="lab">오늘의 키워드</span>${kwModeHTML()}${d.keywords
+              ? `<div class="kws"><span class="lab">오늘의 키워드</span>${d.keywords
                   .map(
                     (k) =>
                       `<button type="button" class="kw" data-act="keyword" data-k="${esc(
@@ -574,9 +579,9 @@ export const rightHTML = (
     state
   )}</div></div></aside>`
 export const fabHTML = () =>
-  `<button aria-label="날짜 고르기" data-act="sheet" data-tab="cal">${ICON_CAL}</button><button aria-label="보기 설정" data-act="sheet" data-tab="opt">${ICON_OPT}</button><button aria-label="맨 위로" data-act="top">${svgUp}</button>`
+  `<button class="fab-flt" aria-label="필터" data-act="sheet" data-tab="flt">${ICON_FILTER}<span class="fdot"></span></button><button aria-label="날짜 고르기" data-act="sheet" data-tab="cal">${ICON_CAL}</button><button aria-label="보기 설정" data-act="sheet" data-tab="opt">${ICON_OPT}</button><button aria-label="맨 위로" data-act="top">${svgUp}</button>`
 export const sheetHTML = () =>
-  `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true" aria-label="날짜와 보기 설정" tabindex="-1"><div class="grab"></div><div class="seg well tabs" id="sheetTabs"></div><div id="sheetBody"></div><button class="mbtn" data-act="close">닫기</button></div>`
+  `<div class="scrim" data-act="close"></div><div class="panel" role="dialog" aria-modal="true" aria-label="필터, 날짜, 보기 설정" tabindex="-1"><div class="grab"></div><div class="seg well tabs" id="sheetTabs"></div><div id="sheetBody"></div><button class="mbtn" data-act="close">닫기</button></div>`
 export function initialState(doc: BriefingDoc, today: string): BriefingState {
   const d = new Date(doc.date + "T00:00")
   return {
@@ -671,4 +676,24 @@ export function rangeCalHTML(
   }
   const n = new Date(r.y, r.m + 1, 1)
   return month(r.y, r.m) + month(n.getFullYear(), n.getMonth())
+}
+
+// 모바일 아래 창의 필터 탭: 요약 칸(같은 data-act 라 큰 머리와 상태가 함께 맞춰진다) + 키워드와 AND/OR
+export function fltHTML(index: BriefingIndex, d: BriefingDoc) {
+  const kws = d.keywords.length
+    ? `<div class="fhead"><span>키워드</span></div><div class="kws fkws">${d.keywords
+        .map(
+          (k) =>
+            `<button type="button" class="kw" data-act="keyword" data-k="${esc(
+              k.text
+            )}" aria-pressed="false">${esc(k.text)}<span class="mono">${
+              k.n
+            }</span></button>`
+        )
+        .join("")}</div>`
+    : ""
+  return `<div class="fsum"><span>보이는 소식 <b class="flt-n mono"></b></span><span class="fsum-r">${resetHTML()}${kwModeHTML()}</span></div><div class="fhead"><span>요약 칸</span></div><div class="tiles">${tilesHTML(
+    index,
+    d
+  )}</div>${kws}`
 }
