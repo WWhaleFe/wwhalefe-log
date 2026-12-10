@@ -28,6 +28,7 @@ import {
   rangeCalHTML,
   rangePresetHTML,
   RangeState,
+  cardKey,
   RANGE_MAX_DAYS,
 } from "./render"
 
@@ -77,6 +78,8 @@ function* cardsIn(bs: BriefingBlock[]): Generator<BriefingCard> {
 const rangeMemo: Record<string, { r: RangeState; q: string }> = {}
 // 기간 찾기 결과를 눌러 다른 날짜로 갈 때, 새 화면에서 이어서 걸 찾는 말
 const PENDING_Q = "bf-pending-q"
+// 기간 찾기 결과를 눌러 다른 날짜로 간 뒤, 새 화면에 그 소식 자리로 가라고 알리는 이벤트
+const FOCUS_EV = "bf-focus-item"
 
 const esc = (v: string) =>
   v.replace(
@@ -844,7 +847,7 @@ export function mountBriefing(
           hits.push(
             `<button type="button" class="ritem" data-act="range-go" data-date="${
               dates[i]
-            }"><span class="rk">${escH(c.kind || sec.name)}</span><b>${markText(
+            }" data-k="${esc(cardKey(c))}"><span class="rk">${escH(c.kind || sec.name)}</span><b>${markText(
               title,
               q
             )}</b>${
@@ -869,18 +872,23 @@ export function mountBriefing(
           q ? `‘${escH(q)}’가 들어간 소식이 없습니다.` : "소식이 없습니다."
         }</p>`
   }
-  function rangeGo(date: string) {
+  // 기간 찾기 결과를 누르면 그 날짜로 간 뒤 그 소식 자리까지 내려간다
+  function rangeGo(date: string, key: string) {
     if (!date) return
     const q = rangeMemo[state.src]?.q || ""
     dlg?.close()
     if (date === doc.date && state.src === doc.key) {
       clearTiles()
       search(q)
-      window.scrollTo({ top: collapseAt(), behavior: behavior() })
+      if (!key || !focusItem(key, 0))
+        window.scrollTo({ top: collapseAt(), behavior: behavior() })
       return
     }
     if (q) sessionStorage.setItem(PENDING_Q, q)
-    void go(state.src, date)
+    // 새 화면의 전환이 다 끝난 뒤에 그 화면(다음 컨트롤러)에게 소식 자리로 가라고 알린다
+    void go(state.src, date).then(() => {
+      if (key) window.dispatchEvent(new CustomEvent(FOCUS_EV, { detail: key }))
+    })
   }
   function titleKey(event: KeyboardEvent) {
     const h = (event.target as HTMLElement).closest?.<HTMLElement>(
@@ -973,7 +981,7 @@ export function mountBriefing(
       one("#rRes").innerHTML = ""
       drawRange()
     } else if (act === "range-run") void runRange()
-    else if (act === "range-go") rangeGo(el.dataset.date || "")
+    else if (act === "range-go") rangeGo(el.dataset.date || "", el.dataset.k || "")
     else if (act === "top") window.scrollTo({ top: 0, behavior: behavior() })
     else if (act === "month-shift") {
       const d = new Date(
@@ -1073,27 +1081,47 @@ export function mountBriefing(
       date = el.dataset.date || closestDate(index, src, state.date)
     if (date) void preload(src, date)
   }
-  // 다른 날 브리핑의 '다룬 공지' 링크로 왔으면(?focus=소식 열쇠) 그 소식으로 보이게 내려가 잠깐 빛낸다
-  const focusKey = new URLSearchParams(location.search).get("focus")
-  if (focusKey) {
-    const item = all(".sections .item").find((e) => e.dataset.k === focusKey)
-    if (item) {
-      for (let p = item.parentElement; p && p !== root; p = p.parentElement)
-        if (p instanceof HTMLDetailsElement) p.open = true
-      if (state.opt.view === "titles") item.classList.add("open")
-      window.setTimeout(() => {
-        if (disposed) return
-        item.scrollIntoView({ behavior: behavior(), block: "center" })
-        window.setTimeout(
-          () => {
-            item.classList.add("focus")
-            window.setTimeout(() => item.classList.remove("focus"), 2600)
-          },
-          reduced() ? 0 : 550
-        )
-      }, 300)
-    }
+  // 그 소식으로 보이게 내려가 잠깐 빛낸다. 못 찾으면 false
+  function focusItem(key: string, delay: number) {
+    const item = all(".sections .item").find((e) => e.dataset.k === key)
+    if (!item) return false
+    for (let p = item.parentElement; p && p !== root; p = p.parentElement)
+      if (p instanceof HTMLDetailsElement) p.open = true
+    if (state.opt.view === "titles") item.classList.add("open")
+    window.setTimeout(() => {
+      if (disposed) return
+      // 접힌 머리 아래 보이는 칸 안에 놓는다: 들어가면 그 칸 가운데, 길면 머리 바로 아래에 윗변을 맞춘다
+      const top = STACK + HMIN + 12,
+        room = window.innerHeight - top - 16,
+        r = item.getBoundingClientRect()
+      const y =
+        window.scrollY +
+        r.top -
+        top -
+        (r.height < room ? (room - r.height) / 2 : 0)
+      window.scrollTo({
+        top: Math.max(y, collapseAt()),
+        behavior: behavior(),
+      })
+      window.setTimeout(
+        () => {
+          item.classList.add("focus")
+          window.setTimeout(() => item.classList.remove("focus"), 2600)
+        },
+        reduced() ? 0 : 550
+      )
+    }, delay)
+    return true
   }
+  // 다른 날 브리핑의 '다룬 공지' 링크로 왔으면(?focus=소식 열쇠) 그 소식으로 간다
+  const focusKey = new URLSearchParams(location.search).get("focus")
+  if (focusKey) focusItem(focusKey, 300)
+  // 기간 찾기 결과에서 넘어온 경우(앞 화면이 전환을 마치고 알려 준다)
+  const onFocusEv = (e: Event) => {
+    const key = (e as CustomEvent<string>).detail
+    if (!disposed && key) focusItem(key, 0)
+  }
+  window.addEventListener(FOCUS_EV, onFocusEv)
   // 기간 찾기 결과에서 넘어왔으면 그 찾는 말을 이어서 건다
   const pendingQ = sessionStorage.getItem(PENDING_Q)
   if (pendingQ) {
@@ -1120,6 +1148,7 @@ export function mountBriefing(
     disposed = true
     cancelAnimationFrame(frame)
     observer.disconnect()
+    window.removeEventListener(FOCUS_EV, onFocusEv)
     dlg?.removeEventListener("keydown", rangeKey)
     dlg?.removeEventListener("click", rangeBackdrop)
     if (dlg?.open) dlg.close()
