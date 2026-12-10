@@ -49,7 +49,7 @@ export const OPTS: Record<
     label: "글자 크기",
     vals: ["15", "17", "19", "21"],
     names: ["가", "가", "가", "가"],
-    cls: ["f1", "", "f3", "f4"],
+    cls: ["f1", "f2", "f3", "f4"],
     def: "17",
   },
   lh: {
@@ -273,6 +273,7 @@ export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
         }))
   // 머리가 접혀도 같은 필터를 쓸 수 있게 작은 칸도 단추로 만든다. 키워드 and/or 토글은 칸 바로 왼쪽에 둔다
   return (
+    resetHTML() +
     kwModeHTML() +
     list
       .map((x) => {
@@ -349,7 +350,7 @@ export function pageHTML(
       <div class="mini" id="mini">${miniHTML(index, d)}</div>
       ${
         d.keywords.length
-          ? `<div class="mkw" id="mkw">${resetHTML()}<span class="lab">키워드</span>${d.keywords
+          ? `<div class="mkw" id="mkw"><span class="lab">키워드</span>${d.keywords
               .map(
                 (k) =>
                   `<button type="button" class="kw" data-act="keyword" data-k="${esc(
@@ -532,14 +533,29 @@ export function calHTML(index: BriefingIndex, state: BriefingState) {
     ""
   )}</select><span class="sp"></span><button aria-label="이전 달" data-act="month-shift" data-delta="-1">‹</button><button aria-label="다음 달" data-act="month-shift" data-delta="1">›</button></div><div class="cal">${cells}</div><p class="cal-note">점이 있는 날에 수집본이 있습니다</p>`
 }
+// 보기 설정 이름: 네 글자 이상이면 띄어쓰기에서 두 줄로 나누고, 줄마다 글자를 이름 칸 양끝에 맞춰 벌린다
+const optLabel = (label: string) => {
+  const lines =
+    label.replace(/ /g, "").length >= 4
+      ? label.split(" ")
+      : [label.replace(/ /g, "")]
+  return `<span class="nm">${lines
+    .map(
+      (ln) =>
+        `<span class="ln">${Array.from(ln)
+          .map((c) => `<span>${c}</span>`)
+          .join("")}</span>`
+    )
+    .join("")}</span>`
+}
 export function togHTML(k: string, state: BriefingState) {
   const o = OPTS[k],
     i = o.vals.indexOf(state.opt[k])
   // 값이 셋 이상이면 누른 값으로 바로 가고(이미 고른 값은 그대로), 양옆 화살표로 한 칸씩 옮긴다
   if (o.vals.length >= 3)
-    return `<div class="opt"><span>${
+    return `<div class="opt">${optLabel(
       o.label
-    }</span><div class="stepper"><button type="button" class="arr" data-act="opt-step" data-k="${k}" data-d="-1" aria-label="${
+    )}<div class="stepper"><button type="button" class="arr" data-act="opt-step" data-k="${k}" data-d="-1" aria-label="${
       o.label
     } 이전 값" ${
       i <= 0 ? "disabled" : ""
@@ -563,9 +579,9 @@ export function togHTML(k: string, state: BriefingState) {
     } 다음 값" ${
       i >= o.vals.length - 1 ? "disabled" : ""
     }>${ICON_R}</button></div></div>`
-  return `<div class="opt"><span>${
+  return `<div class="opt">${optLabel(
     o.label
-  }</span><button class="tog" data-act="cycle" data-k="${k}" style="--n:${
+  )}<button class="tog" data-act="cycle" data-k="${k}" style="--n:${
     o.vals.length
   };--i:${i}" aria-label="${o.label}: ${o.names[i]}${
     k === "fs" ? " (" + state.opt[k] + "px)" : ""

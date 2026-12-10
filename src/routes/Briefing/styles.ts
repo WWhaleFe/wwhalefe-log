@@ -690,10 +690,20 @@ export const StyledRoot = styled.div`
     outline-offset: 2px;
   }
   /* 접힌 둘째 줄: 키워드는 오른쪽 정렬, 초기화는 왼쪽 끝 빈자리에 */
-  .mkw .freset {
-    height: 22px;
+  /* .mini button 의 투명 배경·음수 여백을 쓰지 않는다 */
+  .mini .freset {
+    height: 24px;
+    margin: 0;
     padding: 0 0.5rem;
-    margin-right: auto;
+    font-size: 11px;
+    background: var(--soft-bg);
+    border: 1px solid var(--soft-bd);
+  }
+  .mini .freset:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .mini .freset:disabled:hover {
+    background: var(--soft-bg);
   }
   .fltBody .fsum-r {
     display: inline-flex;
@@ -1059,10 +1069,24 @@ export const StyledRoot = styled.div`
     gap: 0.5rem;
     margin: 0 0 0.4375rem;
   }
-  .opt > span {
+  /* 이름 칸은 좁게 두고(긴 이름은 두 줄), 줄마다 글자를 양끝에 맞춰 벌린다. 남는 폭은 토글이 모두 쓴다 */
+  .opt > .nm {
+    flex: 0 0 2.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
     font-size: 13px;
+    line-height: 1.25;
     color: var(--t11);
-    white-space: nowrap;
+  }
+  .opt .nm .ln {
+    display: flex;
+    justify-content: space-between;
+  }
+  .opt > .tog,
+  .opt > .stepper {
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .tog {
     position: relative;
@@ -1106,14 +1130,18 @@ export const StyledRoot = styled.div`
     color: var(--pill-fg);
     transition-delay: calc(var(--dur, 380ms) * 0.5);
   }
+  /* 글자 크기 단추는 '가' 크기 차이만으로도 구분되게 2.5px 씩 벌린다 */
   .tog .l.f1 {
     font-size: 12px;
   }
+  .tog .l.f2 {
+    font-size: 14.5px;
+  }
   .tog .l.f3 {
-    font-size: 14px;
+    font-size: 17px;
   }
   .tog .l.f4 {
-    font-size: 16px;
+    font-size: 19.5px;
   }
   .tog:hover .l:not(.on) {
     color: var(--t12);
@@ -1126,15 +1154,16 @@ export const StyledRoot = styled.div`
     flex: 0 0 auto;
   }
   .stepper .tog {
-    flex: 0 0 auto;
-    width: 6.5rem;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
   }
-  /* 두 칸 토글도 화살표 달린 줄과 양끝선을 맞춘다(오른쪽 판 250px 안에 들어가는 폭) */
   .opt > .tog {
     box-sizing: border-box;
-    width: calc(6.5rem + 44px);
+    width: auto;
   }
   .stepper .arr {
+    flex: 0 0 auto;
     width: 20px;
     height: 1.875rem;
     display: flex;
@@ -2185,11 +2214,17 @@ export const StyledRoot = styled.div`
     width: 11.5rem;
     height: 2.25rem;
   }
+  .sheet .opt {
+    justify-content: space-between;
+  }
+  .sheet .opt > .stepper {
+    flex: 0 0 auto;
+  }
   .sheet .stepper .tog {
-    width: 10rem;
+    flex: 0 0 10rem;
   }
   .sheet .opt > .tog {
-    width: calc(10rem + 60px);
+    flex: 0 0 calc(10rem + 60px);
   }
   .sheet .stepper .arr {
     display: flex;
@@ -2262,11 +2297,6 @@ export const StyledRoot = styled.div`
       grid-template-columns: 200px minmax(0, 1fr) 200px;
     }
     /* 오른쪽 판이 200px 로 줄면 이름 옆 남는 폭(약 100px)에 맞춘다 */
-    .tog,
-    .stepper .tog,
-    .opt > .tog {
-      width: 6.25rem;
-    }
     .stepper .arr {
       display: none;
     }
