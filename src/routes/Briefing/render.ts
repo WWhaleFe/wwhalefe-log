@@ -535,6 +535,34 @@ export function calHTML(index: BriefingIndex, state: BriefingState) {
 export function togHTML(k: string, state: BriefingState) {
   const o = OPTS[k],
     i = o.vals.indexOf(state.opt[k])
+  // 값이 셋 이상이면 누른 값으로 바로 가고(이미 고른 값은 그대로), 양옆 화살표로 한 칸씩 옮긴다
+  if (o.vals.length >= 3)
+    return `<div class="opt"><span>${
+      o.label
+    }</span><div class="stepper"><button type="button" class="arr" data-act="opt-step" data-k="${k}" data-d="-1" aria-label="${
+      o.label
+    } 이전 값" ${
+      i <= 0 ? "disabled" : ""
+    }>${ICON_L}</button><div class="tog multi" data-k="${k}" role="radiogroup" aria-label="${
+      o.label
+    }" style="--n:${
+      o.vals.length
+    };--i:${i}"><span class="thumb"></span>${o.names
+      .map(
+        (nm, j) =>
+          `<button type="button" class="l ${o.cls?.[j] || ""} ${
+            j === i ? "on" : ""
+          }" data-act="opt-set" data-k="${k}" data-i="${j}" role="radio" aria-checked="${
+            j === i
+          }" aria-label="${k === "fs" ? o.vals[j] + "px" : nm}">${nm}</button>`
+      )
+      .join(
+        ""
+      )}</div><button type="button" class="arr" data-act="opt-step" data-k="${k}" data-d="1" aria-label="${
+      o.label
+    } 다음 값" ${
+      i >= o.vals.length - 1 ? "disabled" : ""
+    }>${ICON_R}</button></div></div>`
   return `<div class="opt"><span>${
     o.label
   }</span><button class="tog" data-act="cycle" data-k="${k}" style="--n:${
