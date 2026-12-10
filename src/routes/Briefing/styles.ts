@@ -579,12 +579,12 @@ export const StyledRoot = styled.div`
     position: absolute;
     right: 1.5rem;
     top: 0;
-    height: var(--hmin);
+    height: 3.5rem;
     display: flex;
     align-items: center;
-    gap: 0.875rem;
+    gap: 0.625rem;
     white-space: nowrap;
-    font-size: 0.875rem;
+    font-size: 0.75rem;
     color: var(--t11);
     opacity: clamp(0, calc((var(--p) - 0.62) * 2.8), 1);
     transform: translateY(calc(8px * (1 - var(--p))));
@@ -597,6 +597,113 @@ export const StyledRoot = styled.div`
   }
   .mini .alert em {
     color: var(--red);
+  }
+  /* 접힌 머리 둘째 줄: 오늘의 키워드(첫 줄 .mini 와 같이 --p 로 나타난다) */
+  .mkw {
+    position: absolute;
+    left: 1.5rem;
+    right: 1.5rem;
+    top: 3.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 12px;
+    color: var(--t11);
+    opacity: clamp(0, calc((var(--p) - 0.62) * 2.8), 1);
+    transform: translateY(calc(8px * (1 - var(--p))));
+  }
+  .mkw .lab {
+    font-size: 12px;
+    color: var(--t10);
+    margin-right: 0.125rem;
+  }
+  .mkw .kw {
+    height: 22px;
+    padding: 0 0.4375rem;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: var(--pill);
+    background: var(--soft-bg);
+    border: 1px solid var(--soft-bd);
+    box-shadow: none;
+  }
+  .mkw .kw .mono {
+    font-size: 10px;
+    opacity: 0.6;
+    margin-left: 0.25rem;
+  }
+  .mkw .kw[aria-pressed="true"] {
+    box-shadow: none;
+  }
+  /* 키워드 and/or 토글 */
+  .kwmode {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 2px;
+    border-radius: var(--pill);
+    background: var(--well-bg, var(--soft-bg));
+    border: 1px solid var(--soft-bd);
+  }
+  /* 머리 큰 쪽: 오늘의 키워드 라벨 바로 뒤, 칩과 같은 높이 */
+  .kws .kwmode {
+    height: 32px;
+    margin-right: 0.25rem;
+  }
+  .kws .kwmode button {
+    font-size: 12px;
+    padding: 0 0.625rem;
+  }
+  /* 접힌 첫 줄: 칸 바로 왼쪽. .mini button 의 음수 여백을 쓰지 않는다 */
+  .mini .kwmode {
+    margin-right: 0.25rem;
+  }
+  .mini .kwmode button,
+  .mini .kwmode button[aria-pressed="true"] {
+    margin: 0;
+    padding: 0 0.5rem;
+  }
+  .kws .kwmode button:not([aria-pressed="true"]):hover,
+  .mini .kwmode button:not([aria-pressed="true"]):hover {
+    background: var(--hover);
+  }
+  .kwmode button {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 0 0.5rem;
+    height: 100%;
+    border: 0;
+    border-radius: var(--pill);
+    background: none;
+    color: var(--t10);
+    cursor: pointer;
+    transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+  }
+  .kwmode button[aria-pressed="true"] {
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+  }
+  .kwmode button:focus-visible,
+  .kw:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  /* 더하면 0건이 되는 키워드·칸 */
+  .kw.dead,
+  button.tile.dead,
+  .mini button.dead {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .kw.dead:hover,
+  button.tile.dead:hover,
+  .mini button.dead:hover {
+    background: var(--soft-bg);
+  }
+  .mini button.dead:hover {
+    background: none;
   }
   .hero-space {
     height: 0;
@@ -646,8 +753,11 @@ export const StyledRoot = styled.div`
     color: var(--t10);
     margin-right: 0.25rem;
   }
-  /* 오늘의 키워드는 읽기 전용 표시(누르는 필터는 쓰지 않아 뺐다) */
+  /* 오늘의 키워드: 누르면 소식을 거르는 단추 */
   .kws .kw {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
@@ -659,9 +769,29 @@ export const StyledRoot = styled.div`
     border: 1px solid var(--soft-bd);
     box-shadow: var(--soft-sh);
   }
+  .kws .kw:hover {
+    background: var(--hover);
+  }
+  .kws .kw.dead:hover {
+    background: var(--soft-bg);
+  }
   .kws .mono {
     font-size: 12px;
     opacity: 0.65;
+  }
+  .kws .kw[aria-pressed="true"] {
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    border-color: transparent;
+    box-shadow: var(--pill-sh);
+  }
+  .mkw .kw[aria-pressed="true"] {
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    border-color: transparent;
+  }
+  .kw[aria-pressed="true"] .mono {
+    color: inherit;
   }
   .legend {
     display: flex;
@@ -1952,8 +2082,11 @@ export const StyledRoot = styled.div`
     .hero .grow {
       grid-template-columns: minmax(0, 1fr);
     }
-    .mini .opt-c {
-      display: none;
+    .crumb {
+      max-width: min(22rem, 30vw);
+    }
+    .mini {
+      gap: 0.5rem;
     }
   }
   @media (max-width: 1023px) {
@@ -2116,7 +2249,8 @@ export const StyledRoot = styled.div`
     .tile .n {
       font-size: 1.25rem;
     }
-    .mini {
+    .mini,
+    .mkw {
       display: none;
     }
     .fields {

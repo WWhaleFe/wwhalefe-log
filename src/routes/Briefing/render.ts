@@ -265,23 +265,27 @@ export function miniHTML(index: BriefingIndex, d: BriefingDoc) {
           alert: false,
           tile: s.count ? `s:${i}` : "",
         }))
-      : summaryTiles(d)
-          .slice(0, 5)
-          .map((x) => ({
-            ...x,
-            tile: x.filter && x.n > 0 ? `f:${x.i}` : "",
-          }))
-  // 머리가 접혀도 같은 필터를 쓸 수 있게 작은 칸도 단추로 만든다
-  return list
-    .map((x, i) => {
-      const cls = `${x.alert ? "alert" : ""} ${i > 3 ? "opt-c" : ""}`
-      const inner = `${esc(x.label)}<em>${x.n}</em>`
-      return x.tile
-        ? `<button type="button" class="${cls}" data-act="tile" data-tile="${x.tile}" aria-pressed="false">${inner}</button>`
-        : `<span class="${cls}">${inner}</span>`
-    })
-    .join("")
+      : summaryTiles(d).map((x) => ({
+          ...x,
+          tile: x.filter && x.n > 0 ? `f:${x.i}` : "",
+        }))
+  // 머리가 접혀도 같은 필터를 쓸 수 있게 작은 칸도 단추로 만든다. 키워드 and/or 토글은 칸 바로 왼쪽에 둔다
+  return (
+    (d.keywords.length ? kwModeHTML() : "") +
+    list
+      .map((x) => {
+        const cls = x.alert ? "alert" : ""
+        const inner = `${esc(x.label)}<em>${x.n}</em>`
+        return x.tile
+          ? `<button type="button" class="${cls}" data-act="tile" data-tile="${x.tile}" aria-pressed="false">${inner}</button>`
+          : `<span class="${cls}">${inner}</span>`
+      })
+      .join("")
+  )
 }
+// 오늘의 키워드를 and/or 로 거는 토글(머리 큰 쪽·접힌 쪽 모두 쓴다)
+export const kwModeHTML = () =>
+  `<span class="kwmode" role="group" aria-label="키워드 조건"><button type="button" data-act="kw-mode" data-mode="and" aria-pressed="false" title="고른 키워드가 모두 들어간 소식">AND</button><button type="button" data-act="kw-mode" data-mode="or" aria-pressed="true" title="고른 키워드 중 하나라도 들어간 소식">OR</button></span>`
 export function tocHTML(d: BriefingDoc) {
   return d.sections
     .map(
@@ -338,6 +342,20 @@ export function pageHTML(
     d
   )}</span><span class="crumb" aria-live="polite"><span class="sep">›</span><b id="crumbName"></b><span class="mono" id="crumbN"></span></span></span></div>
       <div class="mini" id="mini">${miniHTML(index, d)}</div>
+      ${
+        d.keywords.length
+          ? `<div class="mkw" id="mkw"><span class="lab">키워드</span>${d.keywords
+              .map(
+                (k) =>
+                  `<button type="button" class="kw" data-act="keyword" data-k="${esc(
+                    k.text
+                  )}" aria-pressed="false">${esc(k.text)}<span class="mono">${
+                    k.n
+                  }</span></button>`
+              )
+              .join("")}</div>`
+          : ""
+      }
       <div class="grow">
         <div>
           <div class="when when-m mono">${state.date} (${wdl}) · ${
@@ -349,12 +367,14 @@ export function pageHTML(
     .join("")}</div>
           ${
             d.keywords.length
-              ? `<div class="kws"><span class="lab">오늘의 키워드</span>${d.keywords
+              ? `<div class="kws"><span class="lab">오늘의 키워드</span>${kwModeHTML()}${d.keywords
                   .map(
                     (k) =>
-                      `<span class="kw">${esc(k.text)}<span class="mono">${
-                        k.n
-                      }</span></span>`
+                      `<button type="button" class="kw" data-act="keyword" data-k="${esc(
+                        k.text
+                      )}" aria-pressed="false">${esc(
+                        k.text
+                      )}<span class="mono">${k.n}</span></button>`
                   )
                   .join("")}</div>`
               : ""
