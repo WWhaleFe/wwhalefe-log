@@ -285,7 +285,7 @@ export function mountBriefing(
       p.normalize()
     })
   }
-  function markIn(el: HTMLElement, term: string) {
+  function markIn(el: HTMLElement, term: string, cls = "hl") {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
     const hits: Text[] = []
     for (let n = walker.nextNode(); n; n = walker.nextNode())
@@ -299,7 +299,7 @@ export function mountBriefing(
         const hit = node.splitText(i)
         node = hit.splitText(term.length)
         const mark = document.createElement("mark")
-        mark.className = "hl"
+        mark.className = cls
         mark.textContent = hit.nodeValue
         hit.replaceWith(mark)
       }
@@ -328,7 +328,8 @@ export function mountBriefing(
         any ||= ok
         if (ok) total++
         if (ok && term) markIn(item, term)
-        if (ok) kws.forEach((k) => markIn(item, k.toLowerCase()))
+        // 고른 키워드는 검색어(라임)와 구분되게 다른 색으로 표시한다
+        if (ok) kws.forEach((k) => markIn(item, k.toLowerCase(), "hl kwhl"))
       })
       section
         .querySelectorAll<HTMLDetailsElement>("details.more")

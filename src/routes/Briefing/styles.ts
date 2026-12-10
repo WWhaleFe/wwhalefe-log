@@ -1126,14 +1126,16 @@ export const StyledRoot = styled.div`
     flex: 0 0 auto;
   }
   .stepper .tog {
-    width: 7.25rem;
+    flex: 0 0 auto;
+    width: 6.5rem;
   }
-  /* 두 칸 토글도 화살표 달린 줄과 양끝선을 맞춘다 */
+  /* 두 칸 토글도 화살표 달린 줄과 양끝선을 맞춘다(오른쪽 판 250px 안에 들어가는 폭) */
   .opt > .tog {
-    width: calc(7.25rem + 48px);
+    box-sizing: border-box;
+    width: calc(6.5rem + 44px);
   }
   .stepper .arr {
-    width: 22px;
+    width: 20px;
     height: 1.875rem;
     display: flex;
     align-items: center;
@@ -1521,6 +1523,11 @@ export const StyledRoot = styled.div`
     color: var(--accent-text);
     border-radius: 3px;
     padding: 0 1px;
+  }
+  /* 고른 키워드 표시: 눌린 키워드 칩과 같은 먹색 알약 색(검색어 라임과 구분) */
+  mark.hl.kwhl {
+    background: var(--pill-bg);
+    color: var(--pill-fg);
   }
   /* 카테고리 아래 '기간으로 찾기' */
   .rangebtn {
@@ -2254,10 +2261,11 @@ export const StyledRoot = styled.div`
     .layout {
       grid-template-columns: 200px minmax(0, 1fr) 200px;
     }
+    /* 오른쪽 판이 200px 로 줄면 이름 옆 남는 폭(약 100px)에 맞춘다 */
     .tog,
     .stepper .tog,
     .opt > .tog {
-      width: 8.25rem;
+      width: 6.25rem;
     }
     .stepper .arr {
       display: none;
