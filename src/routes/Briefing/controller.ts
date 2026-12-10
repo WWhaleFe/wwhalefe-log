@@ -18,6 +18,7 @@ import {
 import {
   barHTML,
   calHTML,
+  fltHTML,
   optHTML,
   initialState,
   OPTS,
@@ -123,6 +124,9 @@ export function mountBriefing(
     // 투명해진 머리 안 링크가 키보드 포커스를 가져가지 않게 한다.
     const grow = hero.querySelector<HTMLElement>(".grow")
     grow?.toggleAttribute("inert", p > 0.4)
+    hero
+      .querySelector<HTMLElement>(".rowmode")
+      ?.toggleAttribute("inert", p > 0.4)
     // 접힌 머리의 작은 칸 필터는 보일 때만 누를 수 있다
     root.querySelector<HTMLElement>("#mini")?.toggleAttribute("inert", p < 0.6)
     root.querySelector<HTMLElement>("#mkw")?.toggleAttribute("inert", p < 0.6)
@@ -201,31 +205,35 @@ export function mountBriefing(
     curSec = -1
     onScroll()
   }
-  // 요약 칸 필터: "f:번호"(요약 칸) 또는 "s:번호"(분야). 빈 값이면 없음
-  let tile = ""
+  // 요약 칸 필터: "f:번호"(요약 칸) 또는 "s:번호"(분야). 여러 개를 고를 수 있다
+  const tiles = new Set<string>()
   const tileOKFor = (item: HTMLElement, t: string) => {
-    if (!t) return true
     const [kind, v] = t.split(":")
     if (kind === "s") return item.closest<HTMLElement>(".sec")?.dataset.i === v
     return (item.dataset.f || "").split(" ").includes(v)
   }
-  const tileOK = (item: HTMLElement) => tileOKFor(item, tile)
   function paintTile() {
     all('[data-act="tile"]').forEach((b) =>
-      b.setAttribute("aria-pressed", String(!!tile && b.dataset.tile === tile))
+      b.setAttribute("aria-pressed", String(tiles.has(b.dataset.tile || "")))
     )
-    all(".tiles").forEach((t) => t.classList.toggle("has-on", !!tile))
-    root.classList.toggle("tile-on", !!tile || !!kws.size)
+    all(".tiles").forEach((t) => t.classList.toggle("has-on", !!tiles.size))
+    root.classList.toggle("tile-on", !!tiles.size || !!kws.size)
   }
-  // 오늘의 키워드 필터: 고른 키워드를 and(모두) 또는 or(하나라도)로 건다. 칸·검색어와 함께 걸린다
+  // 칸과 키워드는 한 묶음의 조건이다. AND 면 고른 조건을 모두, OR 면 하나라도 만족하는 소식만 남긴다
   const kws = new Set<string>()
   let kwMode: "and" | "or" = "or"
-  const kwOKWith = (text: string, set: Set<string>) => {
-    if (!set.size) return true
-    const ks = Array.from(set).map((k) => k.toLowerCase())
-    return kwMode === "and"
-      ? ks.every((k) => text.includes(k))
-      : ks.some((k) => text.includes(k))
+  const condOK = (
+    item: HTMLElement,
+    text: string,
+    ts: Set<string>,
+    ks: Set<string>
+  ) => {
+    if (!ts.size && !ks.size) return true
+    const hits = [
+      ...Array.from(ts).map((t) => tileOKFor(item, t)),
+      ...Array.from(ks).map((k) => text.includes(k.toLowerCase())),
+    ]
+    return kwMode === "and" ? hits.every(Boolean) : hits.some(Boolean)
   }
   function paintKw() {
     all('[data-act="keyword"]').forEach((b) =>
@@ -235,28 +243,34 @@ export function mountBriefing(
       b.setAttribute("aria-pressed", String(b.dataset.mode === kwMode))
     )
   }
-  const tileLabel = () =>
-    root.querySelector<HTMLElement>(`.tiles [data-tile="${tile}"] .k`)
+  const tileLabel = (t: string) =>
+    root.querySelector<HTMLElement>(`.tiles [data-tile="${t}"] .k`)
       ?.textContent || ""
-  // 필터는 한 번에 하나만 건다. 칸을 고르면 검색어를 비우고, 검색어를 넣으면 칸 필터를 푼다.
-  // (둘을 함께 걸면 겹치는 소식이 없어 본문이 통째로 비는 일이 생겼다)
+  // 칸을 고르면 검색어를 비우고, 검색어를 넣으면 칸 필터를 푼다(키워드는 그대로 둔다)
   function setTile(next: string, scroll = true) {
-    tile = tile === next ? "" : next
+    if (tiles.has(next)) tiles.delete(next)
+    else tiles.add(next)
     paintTile()
-    filter(tile ? "" : state.q)
+    filter(tiles.size ? "" : state.q)
     // 본문이 머리 아래로 지나가 있었다면 걸러진 목록의 첫머리로 올린다
     if (scroll && window.scrollY > collapseAt())
       window.scrollTo({ top: collapseAt(), behavior: behavior() })
   }
+  function clearTiles() {
+    if (!tiles.size) return
+    tiles.clear()
+    paintTile()
+    filter(state.q)
+  }
   function search(q: string) {
-    if (q.trim() && tile) {
-      tile = ""
+    if (q.trim() && tiles.size) {
+      tiles.clear()
       paintTile()
     }
     filter(q)
   }
   function clearAll() {
-    tile = ""
+    tiles.clear()
     kws.clear()
     paintTile()
     paintKw()
@@ -299,7 +313,7 @@ export function mountBriefing(
     })
     let total = 0
     clearMarks()
-    const filtered = !!tile || !!kws.size
+    const filtered = !!tiles.size || !!kws.size
     const texts = new Map<HTMLElement, string>()
     all(".item").forEach((item) =>
       texts.set(item, (item.textContent || "").toLowerCase())
@@ -309,9 +323,7 @@ export function mountBriefing(
       section.querySelectorAll<HTMLElement>(".item").forEach((item) => {
         const text = texts.get(item) || ""
         const ok =
-          tileOK(item) &&
-          (!term || text.includes(term)) &&
-          kwOKWith(text, kws)
+          condOK(item, text, tiles, kws) && (!term || text.includes(term))
         item.classList.toggle("hide", !ok)
         any ||= ok
         if (ok) total++
@@ -330,13 +342,12 @@ export function mountBriefing(
     })
     // 빈 화면 예방: 더하면 0건이 되는 키워드·칸은 눌리지 않게 흐리게 한다(눌린 것은 항상 누를 수 있다)
     const items = all(".item")
-    const count = (t: string, withTerm: boolean, set: Set<string>) =>
+    const count = (ts: Set<string>, ks: Set<string>, withTerm: boolean) =>
       items.filter((item) => {
         const text = texts.get(item) || ""
         return (
-          tileOKFor(item, t) &&
-          (!withTerm || !term || text.includes(term)) &&
-          kwOKWith(text, set)
+          condOK(item, text, ts, ks) &&
+          (!withTerm || !term || text.includes(term))
         )
       }).length
     const setDead = (b: HTMLElement, dead: boolean) => {
@@ -346,13 +357,13 @@ export function mountBriefing(
     all('[data-act="keyword"]').forEach((b) => {
       const k = b.dataset.k || ""
       if (kws.has(k)) return setDead(b, false)
-      setDead(b, count(tile, true, new Set(kws).add(k)) === 0)
+      setDead(b, count(tiles, new Set(kws).add(k), true) === 0)
     })
     // 칸을 고르면 검색어는 비워지므로 검색어는 따지지 않는다
     all('[data-act="tile"]').forEach((b) => {
       const t = b.dataset.tile || ""
-      if (tile === t) return setDead(b, false)
-      setDead(b, count(t, false, kws) === 0)
+      if (tiles.has(t)) return setDead(b, false)
+      setDead(b, count(new Set(tiles).add(t), kws, false) === 0)
     })
     // 걸린 소식이 하나도 없으면 빈 화면 대신 이유와 해제 단추를 보인다
     const sections = root.querySelector<HTMLElement>(".sections")
@@ -363,24 +374,29 @@ export function mountBriefing(
         empty.className = "empty clay"
         sections.prepend(empty)
       }
-      const names = Array.from(kws)
-        .map((k) => `‘${esc(k)}’`)
-        .join("·")
-      const kwOnly = kws.size && !tile && !term
+      const names = [
+        ...Array.from(tiles).map((t) => `‘${esc(tileLabel(t))}’`),
+        ...Array.from(kws).map((k) => `‘${esc(k)}’`),
+      ]
       const what =
-        (tile ? 1 : 0) + (term ? 1 : 0) + (kws.size ? 1 : 0) > 1
+        filtered && term
           ? "고른 조건에 맞는"
-          : kwOnly
-          ? kws.size === 1
-            ? `${names}가 들어간`
-            : kwMode === "and"
-            ? `${names}가 모두 들어간`
-            : `${names} 중 하나가 들어간`
-          : tile
-          ? `‘${esc(tileLabel())}’에 해당하는`
+          : names.length === 1
+          ? `${names[0]}에 해당하는`
+          : names.length
+          ? kwMode === "and"
+            ? `${names.join("·")}에 모두 해당하는`
+            : `${names.join("·")} 중 하나에 해당하는`
           : `‘${esc(q.trim())}’가 들어간`
       empty.innerHTML = `<p>${what} 소식이 없습니다.</p><button type="button" data-act="clear-all">필터 해제</button>`
     } else empty?.remove()
+    // 모바일 필터 창의 걸린 소식 수와, 떠 있는 필터 단추의 켜짐 점
+    const unit = index.sources.find((s) => s.key === doc.key)!.unit
+    all(".flt-n").forEach((el) => (el.textContent = total + unit))
+    root.classList.toggle("flt-on", !!term || filtered)
+    all(".freset").forEach((b) =>
+      b.toggleAttribute("disabled", !term && !filtered)
+    )
     curSec = -1
     trackSection()
   }
@@ -447,6 +463,7 @@ export function mountBriefing(
       returnFocus = document.activeElement as HTMLElement
     state.sheet = tab
     one("#sheetTabs").innerHTML = [
+      ["flt", "필터"],
       ["cal", "날짜"],
       ["opt", "보기 설정"],
     ]
@@ -460,9 +477,17 @@ export function mountBriefing(
       )
       .join("")
     one("#sheetBody").innerHTML =
-      tab === "cal"
+      tab === "flt"
+        ? `<div class="fltBody">${fltHTML(index, doc)}</div>`
+        : tab === "cal"
         ? `<div class="calBody">${calHTML(index, state)}</div>`
         : `<div class="optBody">${optHTML(state)}</div>`
+    // 필터 탭을 새로 그렸으면 눌림·흐림 상태와 소식 수를 다시 맞춘다
+    if (tab === "flt") {
+      paintTile()
+      paintKw()
+      filter(state.q)
+    }
     sheet.removeAttribute("inert")
     sheet.classList.add("open")
     sheet.setAttribute("aria-hidden", "false")
@@ -816,7 +841,7 @@ export function mountBriefing(
     const q = rangeMemo[state.src]?.q || ""
     dlg?.close()
     if (date === doc.date && state.src === doc.key) {
-      if (tile) setTile(tile, false)
+      clearTiles()
       search(q)
       window.scrollTo({ top: collapseAt(), behavior: behavior() })
       return
@@ -890,14 +915,14 @@ export function mountBriefing(
       if (window.scrollY > collapseAt())
         window.scrollTo({ top: collapseAt(), behavior: behavior() })
     } else if (act === "kw-mode") {
-      kwMode = el.dataset.mode === "and" ? "and" : "or"
+      // 다른 토글처럼 어느 쪽을 눌러도 반대쪽으로 바뀐다
+      kwMode = kwMode === "and" ? "or" : "and"
       paintKw()
       filter(state.q)
-    }
-    else if (act === "clear-all") clearAll()
+    } else if (act === "clear-all") clearAll()
     else if (act === "jump") {
       // 칸 필터가 걸려 있으면 풀고 그 분야로 간다. 찾기로 그 분야가 숨었으면 찾기도 푼다
-      if (tile) setTile(tile, false)
+      clearTiles()
       const sec = root.querySelector<HTMLElement>("#sec-" + el.dataset.i)
       if (sec?.classList.contains("hide")) clearAll()
       sec?.scrollIntoView({ behavior: behavior() })

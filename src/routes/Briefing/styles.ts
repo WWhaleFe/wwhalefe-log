@@ -647,12 +647,60 @@ export const StyledRoot = styled.div`
     background: var(--well-bg, var(--soft-bg));
     border: 1px solid var(--soft-bd);
   }
-  /* 머리 큰 쪽: 오늘의 키워드 라벨 바로 뒤, 칩과 같은 높이 */
-  .kws .kwmode {
-    height: 32px;
-    margin-right: 0.25rem;
+  /* 머리 큰 쪽: 제목 줄 오른쪽 끝(요약 칸 바로 위). 접히면 사라지고 접힌 줄의 토글이 대신한다 */
+  /* 제목 줄 흐름에서 빼서, 접혀 투명해져도 분야 이름 자리를 먹지 않게 한다 */
+  .rowmode {
+    position: absolute;
+    top: calc(1.5rem + 4px);
+    right: 1.5rem;
+    opacity: clamp(0, calc(1 - var(--p) * 2.2), 1);
   }
-  .kws .kwmode button {
+  .rowmode {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .rowmode .kwmode {
+    height: 32px;
+  }
+  /* 필터 초기화: 조용한 글자 단추, 걸린 필터가 없으면 흐리게 */
+  .freset {
+    height: 32px;
+    padding: 0 0.75rem;
+    border-radius: var(--pill);
+    border: 1px solid var(--soft-bd);
+    background: var(--soft-bg);
+    color: var(--t11);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.2s var(--ease), color 0.2s var(--ease),
+      opacity 0.2s var(--ease);
+  }
+  .freset:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--t12);
+  }
+  .freset:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .freset:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  /* 접힌 둘째 줄: 키워드는 오른쪽 정렬, 초기화는 왼쪽 끝 빈자리에 */
+  .mkw .freset {
+    height: 22px;
+    padding: 0 0.5rem;
+    margin-right: auto;
+  }
+  .fltBody .fsum-r {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .rowmode .kwmode button {
     font-size: 12px;
     padding: 0 0.625rem;
   }
@@ -665,7 +713,7 @@ export const StyledRoot = styled.div`
     margin: 0;
     padding: 0 0.5rem;
   }
-  .kws .kwmode button:not([aria-pressed="true"]):hover,
+  .rowmode .kwmode button:not([aria-pressed="true"]):hover,
   .mini .kwmode button:not([aria-pressed="true"]):hover {
     background: var(--hover);
   }
@@ -2069,6 +2117,66 @@ export const StyledRoot = styled.div`
     width: 11.5rem;
     height: 2.25rem;
   }
+  /* 떠 있는 필터 단추: 필터가 걸려 있으면 라임 점 */
+  .fab .fab-flt {
+    position: relative;
+  }
+  .fab .fdot {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 7px;
+    height: 7px;
+    border-radius: var(--pill);
+    background: var(--today);
+    opacity: 0;
+    transition: opacity 0.2s var(--ease);
+  }
+  &.flt-on .fab .fdot {
+    opacity: 1;
+  }
+  /* 접힌 머리에 필터가 있는 넓은 화면에서는 필터 단추를 뺀다 */
+  @media (min-width: 1024px) {
+    .fab .fab-flt {
+      display: none;
+    }
+  }
+  /* 아래 창의 필터 탭 */
+  .fltBody .fsum {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0.25rem 0.875rem;
+    font-size: 13px;
+    color: var(--t11);
+  }
+  .fltBody .fsum b {
+    margin-left: 0.25rem;
+    font-weight: 600;
+    color: var(--t12);
+  }
+  .fltBody .fhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2rem;
+    margin: 0 0.25rem 0.5rem;
+    font-size: 13px;
+    color: var(--t10);
+  }
+  .fltBody .tiles {
+    margin-bottom: 1.25rem;
+  }
+  .fltBody .fsum .kwmode {
+    height: 32px;
+  }
+  .fltBody .fsum .kwmode button {
+    font-size: 12px;
+    padding: 0 0.75rem;
+  }
+  .fltBody .kws {
+    margin: 0 0 1rem;
+  }
 
   @media (max-width: 1279px) {
     .layout {
@@ -2252,6 +2360,14 @@ export const StyledRoot = styled.div`
     .mini,
     .mkw {
       display: none;
+    }
+    .rowmode {
+      top: 1rem;
+      right: calc(var(--gap-in) + 0.25rem);
+    }
+    .sheet .panel > .mbtn {
+      width: 100%;
+      margin-top: 0.5rem;
     }
     .fields {
       grid-template-columns: minmax(0, 1fr);
