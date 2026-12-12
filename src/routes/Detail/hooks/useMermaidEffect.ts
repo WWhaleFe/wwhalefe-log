@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import mermaid from "mermaid"
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import { queryKey } from "src/constants/queryKey"
 import useScheme from "src/hooks/useScheme"
 
@@ -26,9 +26,70 @@ const waitForMermaid = (interval = 100, timeout = 5000) => {
     checkMerMaidCode()
   })
 }
-const useMermaidEffect = () => {
-  const [memoMermaid, setMemoMermaid] = useState<Map<number, string>>(new Map())
+/**
+ *  그린 도식 아래에 Mermaid 원문을 펼쳐 볼 수 있게 한다. 기본은 닫혀 있고,
+ *  도식 오른쪽 위의 "코드 보기" 단추로 열고 닫는다. 열림 상태는 다시 그려도 유지한다.
+ */
+const renderFigure = (
+  pre: HTMLElement,
+  svg: string,
+  source: string,
+  index: number
+) => {
+  pre.dataset.mermaidSource = source
+  pre.classList.add("mermaid-figure")
+  pre.innerHTML = ""
 
+  const codeId = `mermaid-code-${index}`
+  const toggle = document.createElement("button")
+  toggle.type = "button"
+  toggle.className = "mermaid-code-toggle"
+  toggle.setAttribute("aria-controls", codeId)
+
+  const canvas = document.createElement("div")
+  canvas.className = "mermaid-canvas"
+  canvas.innerHTML = svg
+
+  const panel = document.createElement("div")
+  panel.id = codeId
+  panel.className = "mermaid-code"
+  const copy = document.createElement("button")
+  copy.type = "button"
+  copy.className = "mermaid-code-copy"
+  copy.textContent = "복사"
+  copy.addEventListener("click", () => {
+    navigator.clipboard
+      ?.writeText(source)
+      .then(() => {
+        copy.textContent = "복사됨"
+        setTimeout(() => (copy.textContent = "복사"), 1500)
+      })
+      .catch(() => {})
+  })
+  const head = document.createElement("div")
+  head.className = "mermaid-code-head"
+  const label = document.createElement("span")
+  label.textContent = "Mermaid"
+  head.append(label, copy)
+  const code = document.createElement("code")
+  code.textContent = source
+  panel.append(head, code)
+
+  const sync = (open: boolean) => {
+    pre.dataset.mermaidCodeOpen = String(open)
+    toggle.setAttribute("aria-expanded", String(open))
+    toggle.textContent = open ? "코드 닫기" : "코드 보기"
+    panel.hidden = !open
+  }
+  toggle.addEventListener("click", () =>
+    sync(pre.dataset.mermaidCodeOpen !== "true")
+  )
+  sync(pre.dataset.mermaidCodeOpen === "true")
+
+  pre.append(toggle, canvas, panel)
+}
+
+const useMermaidEffect = () => {
   const { data, isFetched } = useQuery({
     queryKey: queryKey.scheme(),
     enabled: false,
@@ -48,25 +109,22 @@ const useMermaidEffect = () => {
         const promises = Array.from(elements)
           .filter((elements) => elements.tagName === "PRE")
           .map(async (element, i) => {
-            if (memoMermaid.get(i) !== undefined) {
-              const svg = await mermaid
-                .render("mermaid" + i, memoMermaid.get(i) || "")
-                .then((res) => res.svg)
-              element.animate(
+            const pre = element as HTMLElement
+            // 처음 그릴 때의 Mermaid 원문을 요소에 남겨 두고, 테마가 바뀌어 다시 그릴 때도 그 원문을 쓴다
+            const rerender = pre.dataset.mermaidSource !== undefined
+            const source = pre.dataset.mermaidSource ?? pre.textContent ?? ""
+            const svg = await mermaid
+              .render("mermaid" + i, source)
+              .then((res) => res.svg)
+            if (rerender)
+              pre.animate(
                 [
                   { easing: "ease-in", opacity: 0 },
                   { easing: "ease-out", opacity: 1 },
                 ],
                 { duration: 300, fill: "both" }
               )
-              element.innerHTML = svg
-              return
-            }
-            const svg = await mermaid
-              .render("mermaid" + i, element.textContent || "")
-              .then((res) => res.svg)
-            setMemoMermaid(memoMermaid.set(i, element.textContent ?? ""))
-            element.innerHTML = svg
+            renderFigure(pre, svg, source, i)
           })
         await Promise.all(promises)
       })

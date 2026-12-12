@@ -1,6 +1,6 @@
 import { useRouter } from "next/router"
 import React, { useEffect, useState } from "react"
-import PostCard from "src/routes/Feed/PostList/PostCard"
+import PostCollection from "./PostCollection"
 import { ALL_TAG, DEFAULT_CATEGORY } from "src/constants"
 import usePostsQuery from "src/hooks/usePostsQuery"
 import styled from "@emotion/styled"
@@ -49,17 +49,13 @@ const PostList: React.FC<Props> = ({ q }) => {
 
       return newFilteredPosts
     })
-  }, [q, currentTag, currentCategory, currentOrder, setFilteredPosts])
+  }, [data, q, currentTag, currentCategory, currentOrder, setFilteredPosts])
 
   return (
     <>
       <div className="my-2">
-        {!filteredPosts.length && (
-          <StyledEmpty>맞는 글이 없습니다</StyledEmpty>
-        )}
-        {filteredPosts.map((post) => (
-          <PostCard key={post.id} data={post} />
-        ))}
+        {!filteredPosts.length && <StyledEmpty>맞는 글이 없습니다</StyledEmpty>}
+        <PostCollection posts={filteredPosts} />
       </div>
     </>
   )
