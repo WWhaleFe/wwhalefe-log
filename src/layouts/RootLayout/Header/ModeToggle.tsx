@@ -1,3 +1,4 @@
+import Tooltip from "src/components/Tooltip"
 import styled from "@emotion/styled"
 import Router, { useRouter } from "next/router"
 import { useEffect, useState } from "react"
@@ -36,26 +37,29 @@ export default function ModeToggle() {
       setSelected(Router.asPath.startsWith("/briefing"))
     }
   }
+  const label = selected ? "블로그 글 목록으로 보기" : "브리핑 모드로 보기"
   return (
-    <StyledToggle
-      type="button"
-      role="switch"
-      aria-label="브리핑 모드"
-      aria-checked={selected}
-      aria-busy={pending}
-      data-briefing={selected}
-      onClick={toggle}
-    >
-      <span className="thumb" aria-hidden />
-      <span className="label" data-on={!selected}>
-        <MdArticle className="ico" />
-        <span className="tx">Blog</span>
-      </span>
-      <span className="label" data-on={selected}>
-        <MdViewList className="ico" />
-        <span className="tx">Briefing</span>
-      </span>
-    </StyledToggle>
+    <Tooltip content={label}>
+      <StyledToggle
+        type="button"
+        role="switch"
+        aria-label={label}
+        aria-checked={selected}
+        aria-busy={pending}
+        data-briefing={selected}
+        onClick={toggle}
+      >
+        <span className="thumb" aria-hidden />
+        <span className="label" data-on={!selected}>
+          <MdArticle className="ico" />
+          <span className="tx">Blog</span>
+        </span>
+        <span className="label" data-on={selected}>
+          <MdViewList className="ico" />
+          <span className="tx">Briefing</span>
+        </span>
+      </StyledToggle>
+    </Tooltip>
   )
 }
 const StyledToggle = styled.button`

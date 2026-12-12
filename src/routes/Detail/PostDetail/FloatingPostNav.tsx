@@ -1,3 +1,4 @@
+import Tooltip from "src/components/Tooltip"
 import styled from "@emotion/styled"
 import Link from "next/link"
 import React, { useEffect, useState } from "react"
@@ -42,15 +43,16 @@ const FloatingPostNav: React.FC<Props> = ({ data }) => {
       ) : (
         <span />
       )}
-      <Link
-        href="/"
-        className="home"
-        aria-label="Blog home"
-        title="Blog home"
-        onClick={handleLinkClick}
-      >
-        <MdHome aria-hidden />
-      </Link>
+      <Tooltip content="블로그 홈">
+        <Link
+          href="/"
+          className="home"
+          aria-label="블로그 홈"
+          onClick={handleLinkClick}
+        >
+          <MdHome aria-hidden />
+        </Link>
+      </Tooltip>
       {newer ? (
         <Link
           href={`/${newer.slug}`}
@@ -123,6 +125,11 @@ const StyledWrapper = styled.nav`
       flex-shrink: 0;
       font-size: 1.375rem;
     }
+  }
+
+  a:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.surfaces.focusRing};
+    outline-offset: 2px;
   }
 
   a.home {

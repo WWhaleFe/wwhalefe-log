@@ -45,4 +45,77 @@ const StyledWrapper = styled.div`
   pre[class*="language-mermaid"] {
     background-color: ${({ theme }) => theme.colors.gray5};
   }
+
+  /* 그려진 Mermaid 도식: 오른쪽 위 "코드 보기"로 원문을 펼친다 */
+  pre.mermaid-figure {
+    position: relative;
+    white-space: normal;
+
+    .mermaid-canvas {
+      overflow-x: auto;
+    }
+
+    .mermaid-code-toggle,
+    .mermaid-code-copy {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 26px;
+      color: ${({ theme }) => theme.colors.gray11};
+      ${({ theme }) => theme.surfaces.claySoft}
+      cursor: pointer;
+      transition: color 150ms ${({ theme }) => theme.variables.easing};
+
+      :hover {
+        color: ${({ theme }) => theme.colors.gray12};
+      }
+
+      :focus-visible {
+        outline: 2px solid ${({ theme }) => theme.surfaces.focusRing};
+      }
+    }
+
+    .mermaid-code-toggle {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 1;
+    }
+
+    .mermaid-code {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid ${({ theme }) => theme.surfaces.hairline};
+      background-color: ${({ theme }) => theme.colors.gray3};
+
+      &[hidden] {
+        display: none;
+      }
+
+      .mermaid-code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        font-family: ${({ theme }) => theme.variables.monoFont};
+        font-size: 12px;
+        color: ${({ theme }) => theme.colors.gray10};
+      }
+
+      code {
+        display: block;
+        overflow-x: auto;
+        font-family: ${({ theme }) => theme.variables.monoFont};
+        font-size: 13px;
+        line-height: 20px;
+        white-space: pre;
+        color: ${({ theme }) => theme.colors.gray12};
+        background: none;
+      }
+    }
+  }
 `

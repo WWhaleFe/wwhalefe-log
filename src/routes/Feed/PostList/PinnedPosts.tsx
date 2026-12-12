@@ -1,4 +1,4 @@
-import PostCard from "src/routes/Feed/PostList/PostCard"
+import PostCollection from "./PostCollection"
 import React, { useMemo } from "react"
 import usePostsQuery from "src/hooks/usePostsQuery"
 import styled from "@emotion/styled"
@@ -32,11 +32,7 @@ const PinnedPosts: React.FC<Props> = ({ q }) => {
           Pinned
         </div>
       </div>
-      <div className="my-2">
-        {filteredPosts.map((post) => (
-          <PostCard key={post.slug} data={post} />
-        ))}
-      </div>
+      <PostCollection posts={filteredPosts} pinned />
     </StyledWrapper>
   )
 }

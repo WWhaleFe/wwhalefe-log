@@ -1,3 +1,4 @@
+import Tooltip from "src/components/Tooltip"
 import styled from "@emotion/styled"
 import Link from "next/link"
 import { MdPersonOutline } from "react-icons/md"
@@ -10,16 +11,17 @@ const NavBar: React.FC = () => {
       <ul>
         {links.map((link) => (
           <li key={link.id}>
-            <Link
-              href={link.to}
-              onClick={handleLinkClick}
-              aria-label={link.name}
-              title={link.name}
-            >
-              {/* 좁은 화면에서는 글자 대신 아이콘만 보여 헤더 판을 넘지 않게 한다 */}
-              <MdPersonOutline className="icon" aria-hidden />
-              <span className="text">{link.name}</span>
-            </Link>
+            <Tooltip content="소개 페이지">
+              <Link
+                href={link.to}
+                onClick={handleLinkClick}
+                aria-label="소개 페이지"
+              >
+                {/* 좁은 화면에서는 글자 대신 아이콘만 보여 헤더 판을 넘지 않게 한다 */}
+                <MdPersonOutline className="icon" aria-hidden />
+                <span className="text">{link.name}</span>
+              </Link>
+            </Tooltip>
           </li>
         ))}
       </ul>
@@ -50,7 +52,8 @@ const StyledWrapper = styled.div`
         line-height: 1.25rem;
         font-weight: 500;
         color: ${({ theme }) => theme.colors.gray12};
-        transition: background-color 150ms ${({ theme }) => theme.variables.easing};
+        transition: background-color 150ms
+          ${({ theme }) => theme.variables.easing};
 
         .icon {
           display: none;
