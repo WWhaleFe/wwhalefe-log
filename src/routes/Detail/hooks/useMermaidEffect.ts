@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import mermaid from "mermaid"
 import { useEffect } from "react"
 import { queryKey } from "src/constants/queryKey"
+import { openSvgViewer } from "src/libs/utils/imageViewer"
 import useScheme from "src/hooks/useScheme"
 
 /**
@@ -49,6 +50,17 @@ const renderFigure = (
   const canvas = document.createElement("div")
   canvas.className = "mermaid-canvas"
   canvas.innerHTML = svg
+  // 도식을 누르면 이미지처럼 탭 안 창에서 크게 본다(확대·이동 가능)
+  canvas.title = "눌러서 크게 보기"
+  canvas.addEventListener("click", (event) => {
+    const el = canvas.querySelector("svg")
+    if (!el || event.button !== 0) return
+    openSvgViewer(
+      el,
+      "Mermaid 도식",
+      getComputedStyle(pre).backgroundColor || "#fff"
+    )
+  })
 
   const panel = document.createElement("div")
   panel.id = codeId

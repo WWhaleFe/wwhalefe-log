@@ -13,7 +13,8 @@ import "prismjs/themes/prism-tomorrow.css"
 // used for rendering equations (optional)
 
 import "katex/dist/katex.min.css"
-import { FC } from "react"
+import { FC, MouseEvent } from "react"
+import { openImageViewer } from "src/libs/utils/imageViewer"
 import styled from "@emotion/styled"
 
 // 본문을 서버에서 그려야 검색엔진이 HTML 만으로 글 내용을 읽는다
@@ -54,11 +55,29 @@ type Props = {
   recordMap: ExtendedRecordMap
 }
 
+// 본문 이미지를 누르면 탭 안 창에서 크게 본다(확대·이동 가능). 기본 확대(medium-zoom)는 끈다
+const IMG_URL = /\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i
+const openBodyImage = (event: MouseEvent<HTMLDivElement>) => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
+    return
+  const target = event.target as HTMLElement
+  const image = target.closest<HTMLImageElement>(
+    ".notion-asset-wrapper-image img"
+  )
+  if (!image) return
+  // 이미지에 다른 주소로 가는 링크가 걸려 있으면 그 링크를 따른다
+  const link = image.closest<HTMLAnchorElement>("a[href]")
+  if (link && !IMG_URL.test(link.href)) return
+  event.preventDefault()
+  openImageViewer(image.currentSrc || image.src, image.alt)
+}
+
 const NotionRenderer: FC<Props> = ({ recordMap }) => {
   const [scheme] = useScheme()
   return (
-    <StyledWrapper>
+    <StyledWrapper onClickCapture={openBodyImage}>
       <_NotionRenderer
+        isImageZoomable={false}
         darkMode={scheme === "dark"}
         recordMap={recordMap}
         components={{

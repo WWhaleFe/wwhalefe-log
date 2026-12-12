@@ -53,6 +53,7 @@ const StyledWrapper = styled.div`
 
     .mermaid-canvas {
       overflow-x: auto;
+      cursor: zoom-in;
     }
 
     /* Mermaid 는 글자 높이를 기본 줄 간격으로 재서 상자를 만든다.

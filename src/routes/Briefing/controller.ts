@@ -1,3 +1,4 @@
+import { openImageViewer } from "src/libs/utils/imageViewer"
 import {
   BriefingBlock,
   BriefingCard,
@@ -911,8 +912,23 @@ export function mountBriefing(
   dlg?.addEventListener("keydown", rangeKey)
   dlg?.addEventListener("click", rangeBackdrop)
 
+  // 소식 안 이미지(링크로 감싼 그림)는 새 탭 대신 탭 안 창으로 크게 본다
+  const IMG_URL = /\.(png|jpe?g|gif|webp|avif|svg)(\?|#|$)/i
+  function openImage(event: MouseEvent) {
+    if (!(event.target instanceof Element)) return false
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
+      return false
+    const a = event.target.closest<HTMLAnchorElement>("a[href]")
+    const thumb = a?.querySelector("img")
+    if (!a || !thumb || !root.contains(a) || !IMG_URL.test(a.href)) return false
+    event.preventDefault()
+    openImageViewer(a.href, thumb.alt)
+    return true
+  }
+
   function handle(event: Event) {
     if (!(event.target instanceof Element)) return
+    if (event.type === "click" && openImage(event as MouseEvent)) return
     if (
       event.type === "click" &&
       state.opt.view === "titles" &&
