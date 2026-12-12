@@ -506,16 +506,13 @@ const CompactCard = styled(Link)`
       &[data-mobile-tile="2x2"] .summary {
         display: -webkit-box;
       }
+      /* 작은 칸도 썸네일을 위에 작게 두고, 제목 두 줄만 남긴다 */
       &[data-mobile-tile="1x1"] {
-        .thumbnail {
-          display: none;
-        }
         .body {
-          flex: 1;
-          padding: 4px;
+          padding: 4px 4px 0;
         }
-        h2 {
-          -webkit-line-clamp: 3;
+        .post-date {
+          display: none;
         }
       }
       &[data-mobile-tile="2x1"] {
@@ -535,15 +532,11 @@ const CompactCard = styled(Link)`
         display: -webkit-box;
       }
       &[data-tile="1x1"] {
-        .thumbnail {
-          display: none;
-        }
         .body {
-          flex: 1;
-          padding: 4px;
+          padding: 4px 4px 0;
         }
-        h2 {
-          -webkit-line-clamp: 3;
+        .post-date {
+          display: none;
         }
       }
       &[data-tile="2x1"],
@@ -558,9 +551,15 @@ const CompactCard = styled(Link)`
           flex: 1;
         }
       }
+      /* 가로 띠는 왼쪽에 썸네일을 원래 비율로 두고 오른쪽에 글을 놓는다 */
       &[data-tile="4x1"] {
+        article {
+          flex-direction: row;
+        }
         .thumbnail {
-          display: none;
+          flex: 0 0 auto;
+          height: 100%;
+          aspect-ratio: 1200 / 630;
         }
         .body {
           flex: 1;

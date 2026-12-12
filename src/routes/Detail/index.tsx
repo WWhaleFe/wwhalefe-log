@@ -55,6 +55,14 @@ const StyledWrapper = styled.div`
       overflow-x: auto;
     }
 
+    /* Mermaid 는 글자 높이를 기본 줄 간격으로 재서 상자를 만든다.
+       본문 줄 간격(1.5)을 물려받으면 둘째 줄이 상자 밖으로 밀려 잘린다 */
+    .mermaid-canvas foreignObject,
+    .mermaid-canvas foreignObject div,
+    .mermaid-canvas foreignObject span {
+      line-height: normal;
+    }
+
     .mermaid-code-toggle,
     .mermaid-code-copy {
       height: 28px;
