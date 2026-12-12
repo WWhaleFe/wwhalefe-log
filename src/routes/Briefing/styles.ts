@@ -2301,6 +2301,18 @@ export const StyledRoot = styled.div`
       display: none;
     }
   }
+  /* 오른쪽 판이 200px 일 때만: 달력 머리(연·월 선택+화살표 둘)가 판 안쪽 176px 를 넘지 않게 여백과 단추를 줄인다.
+     모바일 아래 창 달력은 손가락으로 누르니 그대로 둔다 */
+  @media (min-width: 1024px) and (max-width: 1279px) {
+    .rt .cal-h select {
+      padding-left: 0.375rem;
+      padding-right: 0.375rem;
+    }
+    .rt .cal-h button {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+  }
   @media (max-width: 1180px) {
     .hero .grow {
       grid-template-columns: minmax(0, 1fr);
