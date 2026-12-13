@@ -125,9 +125,19 @@ const useMermaidEffect = () => {
             // 처음 그릴 때의 Mermaid 원문을 요소에 남겨 두고, 테마가 바뀌어 다시 그릴 때도 그 원문을 쓴다
             const rerender = pre.dataset.mermaidSource !== undefined
             const source = pre.dataset.mermaidSource ?? pre.textContent ?? ""
-            const svg = await mermaid
-              .render("mermaid" + i, source)
-              .then((res) => res.svg)
+            const id = "mermaid" + i
+            let svg: string
+            try {
+              svg = (await mermaid.render(id, source)).svg
+            } catch (error) {
+              // Mermaid 10 은 문법 오류 때 "Syntax error" 폭탄 그림을 담은 임시 요소(#d<id>)를
+              // body 맨 아래에 남긴다. 지우고 이 도식만 원문 코드 블록으로 둔다.
+              ;["d" + id, "i" + id, id].forEach((leftover) =>
+                document.getElementById(leftover)?.remove()
+              )
+              console.warn(error)
+              return
+            }
             if (rerender)
               pre.animate(
                 [
