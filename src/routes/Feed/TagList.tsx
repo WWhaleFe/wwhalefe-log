@@ -2,6 +2,7 @@ import styled from "@emotion/styled"
 import { useRouter } from "next/router"
 import React from "react"
 import SectionTitle from "src/components/SectionTitle"
+import Tooltip from "src/components/Tooltip"
 import { ALL_TAG } from "src/constants"
 import { useTagsQuery } from "src/hooks/useTagsQuery"
 import {
@@ -51,15 +52,19 @@ const TagList: React.FC<Props> = () => {
         Tags
       </SectionTitle>
       <div className="list">
-        <button
-          type="button"
-          data-state={isAllActive ? "include" : "none"}
-          aria-label={`All 태그, 현재 ${isAllActive ? "포함" : "선택 안 함"}`}
-          title="모두 지우기"
-          onClick={handleClickAll}
+        <Tooltip
+          hoverOnly
+          content={isAllActive ? "모든 글을 보는 중" : "태그 조건 모두 지우기"}
         >
-          {ALL_TAG}
-        </button>
+          <button
+            type="button"
+            data-state={isAllActive ? "include" : "none"}
+            aria-label={`All 태그, 현재 ${isAllActive ? "포함" : "선택 안 함"}`}
+            onClick={handleClickAll}
+          >
+            {ALL_TAG}
+          </button>
+        </Tooltip>
         {tagNames.map((tag) => {
           const state = filter.exclude.includes(tag)
             ? "exclude"
@@ -72,26 +77,26 @@ const TagList: React.FC<Props> = () => {
             none: "선택 안 함",
           }[state]
           const hint = {
-            none: "눌러서 포함 · 우클릭으로 제외",
-            include: "한 번 더 누르면 제외",
-            exclude: "한 번 더 누르면 해제",
+            none: "누르면 포함 · 우클릭하면 제외",
+            include: "포함 중 · 한 번 더 누르면 제외",
+            exclude: "제외 중 · 한 번 더 누르면 해제",
           }[state]
 
           return (
-            <button
-              type="button"
-              key={tag}
-              data-state={state}
-              aria-label={`${tag} 태그, 현재 ${label}`}
-              title={hint}
-              onClick={() => handleClickTag(tag, "cycle")}
-              onContextMenu={(event) => {
-                event.preventDefault()
-                handleClickTag(tag, "exclude")
-              }}
-            >
-              {tag}
-            </button>
+            <Tooltip hoverOnly key={tag} content={hint}>
+              <button
+                type="button"
+                data-state={state}
+                aria-label={`${tag} 태그, 현재 ${label}`}
+                onClick={() => handleClickTag(tag, "cycle")}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  handleClickTag(tag, "exclude")
+                }}
+              >
+                {tag}
+              </button>
+            </Tooltip>
           )
         })}
       </div>

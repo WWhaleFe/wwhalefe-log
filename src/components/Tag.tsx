@@ -1,6 +1,7 @@
 import styled from "@emotion/styled"
 import React, { MouseEvent } from "react"
 import { useRouter } from "next/router"
+import Tooltip from "src/components/Tooltip"
 import {
   nextTagState,
   readTagFilter,
@@ -37,9 +38,11 @@ const Tag: React.FC<Props> = ({ children }) => {
   }
 
   return (
-    <StyledWrapper onClick={handleClick} onContextMenu={handleContextMenu}>
-      {children}
-    </StyledWrapper>
+    <Tooltip hoverOnly content="누르면 이 태그 글만 · 우클릭하면 제외">
+      <StyledWrapper onClick={handleClick} onContextMenu={handleContextMenu}>
+        {children}
+      </StyledWrapper>
+    </Tooltip>
   )
 }
 
