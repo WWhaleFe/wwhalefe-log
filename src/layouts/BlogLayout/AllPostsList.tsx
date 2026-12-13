@@ -6,6 +6,7 @@ import { ALL_TAG } from "src/constants"
 import { useTagsQuery } from "src/hooks/useTagsQuery"
 import { animateUpdate } from "src/libs/utils/viewTransition"
 import PostTitleList from "./PostTitleList"
+import { readTagFilter } from "src/libs/utils/tagFilter"
 
 const ALL_TAGS = ""
 
@@ -25,13 +26,17 @@ const AllPostsList: React.FC<Props> = () => {
     setSelected(tag)
   }
 
-  // 메인에서 태그 칩을 고르거나 해제하면 드롭다운도 함께 바꾼다
-  const currentTag = `${router.query.tag || ``}`
-  const prevTag = useRef(ALL_TAGS)
+  // 포함 태그가 하나이고 제외 태그가 없을 때만 드롭다운을 동기화한다
+  const filter = readTagFilter(router.query)
+  const currentTag =
+    filter.include.length === 1 && filter.exclude.length === 0
+      ? filter.include[0]
+      : undefined
+  const prevTag = useRef<string>()
   useEffect(() => {
     if (prevTag.current === currentTag) return
     prevTag.current = currentTag
-    select(currentTag)
+    if (currentTag !== undefined) select(currentTag)
   }, [currentTag])
 
   const tagNames = Object.keys(tags).filter((tag) => tag !== ALL_TAG)

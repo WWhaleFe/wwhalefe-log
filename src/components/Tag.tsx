@@ -1,5 +1,11 @@
 import styled from "@emotion/styled"
 import React, { MouseEvent } from "react"
+import { useRouter } from "next/router"
+import {
+  nextTagState,
+  readTagFilter,
+  tagFilterQuery,
+} from "src/libs/utils/tagFilter"
 import { navigateWithTransition } from "src/libs/utils/viewTransition"
 
 type Props = {
@@ -7,13 +13,34 @@ type Props = {
 }
 
 const Tag: React.FC<Props> = ({ children }) => {
+  const router = useRouter()
+
   // 글 카드 링크 안에 있으므로 카드의 글 이동이 함께 실행되지 않게 막는다
   const handleClick = (e: MouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     e.stopPropagation()
-    navigateWithTransition(`/?tag=${children}`)
+    navigateWithTransition({ pathname: "/", query: { tag: children } })
   }
-  return <StyledWrapper onClick={handleClick}>{children}</StyledWrapper>
+  const handleContextMenu = (e: MouseEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    navigateWithTransition({
+      pathname: "/",
+      query:
+        router.pathname === "/"
+          ? tagFilterQuery(
+              router.query,
+              nextTagState(readTagFilter(router.query), children, "exclude")
+            )
+          : { exclude: children },
+    })
+  }
+
+  return (
+    <StyledWrapper onClick={handleClick} onContextMenu={handleContextMenu}>
+      {children}
+    </StyledWrapper>
+  )
 }
 
 export default Tag
