@@ -1,6 +1,7 @@
 import { useRouter } from "next/router"
 import React, { useEffect, useState } from "react"
 import PostCollection from "./PostCollection"
+import { FeedHeader } from "../FeedHeader"
 import { DEFAULT_CATEGORY } from "src/constants"
 import usePostsQuery from "src/hooks/usePostsQuery"
 import styled from "@emotion/styled"
@@ -68,6 +69,7 @@ const PostList: React.FC<Props> = ({ q }) => {
 
   return (
     <>
+      <FeedHeader count={filteredPosts.length} />
       <div className="my-2">
         {!filteredPosts.length && <StyledEmpty>맞는 글이 없습니다</StyledEmpty>}
         <PostCollection posts={filteredPosts} />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { CSSProperties, useEffect, useState } from "react"
 import { OPTS, STORE } from "../Briefing/render"
 
 const keys = ["fs", "lh", "mw"]
@@ -45,6 +45,11 @@ export function useIssuePreferences() {
   }
   return { values, update }
 }
+// 브리핑과 같은 규칙: 네 글자 이상이면 두 줄로 나눈다
+const nameLines = (label: string) =>
+  label.replace(/ /g, "").length >= 4
+    ? label.split(" ")
+    : [label.replace(/ /g, "")]
 export default function ViewSettings({
   values,
   update,
@@ -59,26 +64,56 @@ export default function ViewSettings({
           update({ ...values, [key]: option.vals[index + delta] })
         return (
           <div className="setting" key={key}>
-            <span>{option.label}</span>
+            <span className="setting-name">
+              {nameLines(option.label).map((line) => (
+                <span className="name-line" key={line}>
+                  {Array.from(line).map((letter, i) => (
+                    <span key={i}>{letter}</span>
+                  ))}
+                </span>
+              ))}
+            </span>
             <div className="stepper">
               <button
                 type="button"
+                className="arr"
                 disabled={index === 0}
                 onClick={() => step(-1)}
                 aria-label={`${option.label} 줄이기`}
               >
                 ‹
               </button>
-              <output
-                aria-live="polite"
+              <div
+                className="tog"
+                role="radiogroup"
+                aria-label={option.label}
                 style={
-                  key === "fs" ? { fontSize: `${values.fs}px` } : undefined
+                  { "--n": option.vals.length, "--i": index } as CSSProperties
                 }
               >
-                {key === "fs" ? `가 ${values.fs}` : option.names[index]}
-              </output>
+                <span className="thumb" aria-hidden="true" />
+                {option.vals.map((value, i) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={index === i}
+                    aria-label={key === "fs" ? `${value}px` : option.names[i]}
+                    key={value}
+                    className={index === i ? "on" : ""}
+                    style={
+                      key === "fs"
+                        ? { fontSize: `${12 + i * 2.5}px` }
+                        : undefined
+                    }
+                    onClick={() => update({ ...values, [key]: value })}
+                  >
+                    {option.names[i]}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
+                className="arr"
                 disabled={index === option.vals.length - 1}
                 onClick={() => step(1)}
                 aria-label={`${option.label} 늘리기`}
@@ -89,13 +124,12 @@ export default function ViewSettings({
           </div>
         )
       })}
-      <button
-        className="default-settings"
-        type="button"
-        onClick={() => update(defaults())}
-      >
-        기본값
-      </button>
+      <p className="saved">
+        <span>이 브라우저에 자동 저장됨</span>
+        <button type="button" onClick={() => update(defaults())}>
+          기본값
+        </button>
+      </p>
     </div>
   )
 }

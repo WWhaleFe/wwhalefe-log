@@ -14,7 +14,7 @@ const ContactCard: React.FC = () => {
   return (
     <>
       <SectionTitle>Contact</SectionTitle>
-      <StyledWrapper>
+      <StyledWrapper data-box>
         {CONFIG.profile.github && (
           <a
             href={`https://github.com/${CONFIG.profile.github}`}

@@ -10,7 +10,7 @@ type Props = {
 
 // 사이드 판 위의 작은 제목. 이모지 대신 글자와 개수만 둔다
 const SectionTitle: React.FC<Props> = ({ children, count, className }) => (
-  <StyledWrapper className={className}>
+  <StyledWrapper className={`section-title ${className || ""}`}>
     <span className="label">{children}</span>
     {typeof count === "number" && <span className="count">{count}</span>}
   </StyledWrapper>

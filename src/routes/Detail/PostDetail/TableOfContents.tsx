@@ -19,7 +19,7 @@ const TableOfContents: React.FC = () => {
   return (
     <StyledWrapper aria-label="On this page">
       <SectionTitle>On this page</SectionTitle>
-      <div className="list">
+      <div className="list" data-box>
         {headings.map((heading) => (
           <a
             key={heading.id}
@@ -55,7 +55,8 @@ const StyledWrapper = styled.nav`
       line-height: 1.125rem;
       color: ${({ theme }) => theme.colors.gray12};
       cursor: pointer;
-      transition: background-color 150ms ${({ theme }) => theme.variables.easing};
+      transition: background-color 150ms
+        ${({ theme }) => theme.variables.easing};
 
       :hover {
         ${({ theme }) => theme.surfaces.hover}

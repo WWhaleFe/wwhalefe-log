@@ -10,7 +10,7 @@ const ServiceCard: React.FC = () => {
   return (
     <>
       <SectionTitle>Service</SectionTitle>
-      <StyledWrapper>
+      <StyledWrapper data-box>
         {CONFIG.projects.map((project, idx) => (
           <a
             key={idx}

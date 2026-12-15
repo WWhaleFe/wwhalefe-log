@@ -32,7 +32,11 @@ const PostTitleList: React.FC<Props> = ({
     <StyledWrapper>
       {title && <SectionTitle>{title}</SectionTitle>}
       {control}
-      <div className="list" data-text-list={control ? true : undefined}>
+      <div
+        className="list"
+        data-box
+        data-text-list={control ? true : undefined}
+      >
         {posts.map((post) => (
           <Link
             key={post.slug}

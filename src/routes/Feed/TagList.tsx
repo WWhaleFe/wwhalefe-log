@@ -20,6 +20,8 @@ const TagList: React.FC<Props> = () => {
   const filter = readTagFilter(router.query)
   const data = useTagsQuery()
   const tagNames = Object.keys(data).filter((tag) => tag !== ALL_TAG)
+  const canReset =
+    !!filter.include.length || !!filter.exclude.length || filter.mode === "and"
   const isAllActive = !filter.include.length && !filter.exclude.length
 
   const handleClickAll = () => {
@@ -56,17 +58,35 @@ const TagList: React.FC<Props> = () => {
       <div className="top">
         <SectionTitle count={tagNames.length}>Tags</SectionTitle>
         {router.pathname === "/" && (
-          <FilterMode
-            mode={filter.mode}
-            onChange={(mode) =>
-              navigateWithTransition({
-                query: tagFilterQuery(router.query, { ...filter, mode }),
-              })
-            }
-          />
+          <div className="tools">
+            <button
+              type="button"
+              className="reset"
+              disabled={!canReset}
+              onClick={() =>
+                navigateWithTransition({
+                  query: tagFilterQuery(router.query, {
+                    include: [],
+                    exclude: [],
+                    mode: "or",
+                  }),
+                })
+              }
+            >
+              초기화
+            </button>
+            <FilterMode
+              mode={filter.mode}
+              onChange={(mode) =>
+                navigateWithTransition({
+                  query: tagFilterQuery(router.query, { ...filter, mode }),
+                })
+              }
+            />
+          </div>
         )}
       </div>
-      <div className="list">
+      <div className="list" data-box>
         <Tooltip
           hoverOnly
           content={isAllActive ? "모든 글을 보는 중" : "태그 조건 모두 지우기"}
@@ -125,9 +145,6 @@ const TagList: React.FC<Props> = () => {
               .filter(Boolean)
               .join(" · ")}
           </span>
-          <button type="button" onClick={handleClickAll}>
-            모두 지우기
-          </button>
         </div>
       )}
     </StyledWrapper>
@@ -137,27 +154,55 @@ const TagList: React.FC<Props> = () => {
 export default TagList
 
 const StyledWrapper = styled.div`
-  /* PC 는 태그 목록이 길어 요약 줄이 아래로 밀리므로 목록 위에 둔다 */
-  display: flex;
-  flex-direction: column;
   .top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    order: -2;
-    min-height: 34px;
+    min-height: 32px;
+    flex-wrap: wrap;
+    gap: 0.25rem;
     margin-bottom: 0.5rem;
 
     > :first-of-type {
       margin-bottom: 0;
     }
+    .label {
+      font-size: 0.8125rem;
+      color: ${({ theme }) => theme.colors.gray10};
+    }
+  }
+
+  .tools {
+    display: flex;
+    margin-left: auto;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .reset {
+    box-sizing: border-box;
+    height: 32px;
+    padding: 0 0.75rem;
+    border-radius: 9999px;
+    font-size: 12px;
+    color: ${({ theme }) => theme.colors.gray11};
+    cursor: pointer;
+    ${({ theme }) => theme.surfaces.claySoft}
+
+    :disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    :focus-visible {
+      outline: 2px solid ${({ theme }) => theme.surfaces.focusRing};
+      outline-offset: 2px;
+    }
   }
 
   .list {
     display: flex;
-    margin-bottom: 1.5rem;
+    margin-bottom: 0.75rem;
     gap: 0.375rem;
-    padding: 0.25rem 0.25rem 0.75rem;
+    padding: 0.25rem 0 0.75rem;
     overflow: scroll;
 
     scrollbar-width: none;
@@ -180,7 +225,9 @@ const StyledWrapper = styled.div`
       font-family: inherit;
       font-weight: 400;
       display: block;
-      padding: 0.375rem 0.75rem;
+      box-sizing: border-box;
+      height: 2rem;
+      padding: 0 0.75rem;
       border-radius: 9999px;
       font-size: 0.8125rem;
       line-height: 1.25rem;
@@ -216,37 +263,16 @@ const StyledWrapper = styled.div`
     }
   }
 
+  /* PC 는 태그가 모두 보여 칩만으로 알 수 있다. 가로로 넘기는 모바일에서만 요약한다 */
   .summary {
-    display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    margin: -0.75rem 0 1.5rem;
-
-    @media (min-width: 1024px) {
-      order: -1;
-      margin: 0 0 0.75rem;
-      padding: 0 0.25rem;
-    }
+    margin: -0.25rem 0 1.25rem;
     font-size: 0.8125rem;
-    font-weight: 400;
     line-height: 1.5;
     color: ${({ theme }) => theme.colors.gray11};
     overflow-wrap: anywhere;
 
-    button {
-      flex-shrink: 0;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      font: inherit;
-      color: ${({ theme }) => theme.colors.gray12};
-      text-decoration: underline;
-      cursor: pointer;
-
-      :focus-visible {
-        outline: 2px solid ${({ theme }) => theme.surfaces.focusRing};
-        outline-offset: 2px;
-      }
+    @media (min-width: 1024px) {
+      display: none;
     }
   }
 `

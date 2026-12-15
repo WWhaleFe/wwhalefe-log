@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useId, useRef } from "react"
-import { MdClose } from "react-icons/md"
+import { FiX } from "react-icons/fi"
 
 let openDialogs = 0
 let savedOverflow = ""
@@ -55,13 +55,24 @@ export default function IssueSheet({
           onClose()
       }}
     >
-      <header className="dialog-heading">
-        <h2 id={heading}>{title}</h2>
-        <button type="button" onClick={onClose} aria-label="닫기">
-          <MdClose aria-hidden />
-        </button>
-      </header>
+      {range ? (
+        <header className="dialog-heading">
+          <h2 id={heading}>{title}</h2>
+          <button type="button" onClick={onClose} aria-label="닫기">
+            <FiX aria-hidden />
+          </button>
+        </header>
+      ) : (
+        <h2 id={heading} className="grab">
+          {title}
+        </h2>
+      )}
       {open && children}
+      {!range && (
+        <button type="button" className="sheet-close" onClick={onClose}>
+          닫기
+        </button>
+      )}
     </dialog>
   )
 }

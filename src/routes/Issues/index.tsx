@@ -1,15 +1,9 @@
 import { useTheme } from "@emotion/react"
 import { useRouter } from "next/router"
 import Link from "next/link"
-import { useEffect, useMemo, useRef, useState } from "react"
-import {
-  MdArrowUpward,
-  MdCalendarToday,
-  MdClose,
-  MdFilterList,
-  MdSearch,
-  MdTune,
-} from "react-icons/md"
+import { CSSProperties, useEffect, useMemo, useRef, useState } from "react"
+import { FiArrowUp, FiCalendar, FiSearch, FiSliders, FiX } from "react-icons/fi"
+import { MdFilterList } from "react-icons/md"
 import SlidingTabs from "src/components/SlidingTabs"
 import useIssuesQuery from "src/hooks/useIssuesQuery"
 import usePostView from "src/hooks/usePostView"
@@ -39,7 +33,7 @@ import { Wrapper } from "./styles"
 const sheetTabs = [
   { key: "filters", label: "필터" },
   { key: "date", label: "날짜" },
-  { key: "view", label: "보기" },
+  { key: "view", label: "보기 설정" },
 ]
 export default function Issues() {
   const router = useRouter()
@@ -58,10 +52,12 @@ export default function Issues() {
         .pop() || "2026-12"
   )
   const [scrolled, setScrolled] = useState(false)
+  const [collapsedHeight, setCollapsedHeight] = useState(0)
   const [sheet, setSheet] = useState("")
   const [rangeOpen, setRangeOpen] = useState(false)
   const searchInput = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLDivElement>(null)
+  const collapsedHeader = useRef<HTMLDivElement>(null)
   const preferences = useIssuePreferences()
   useEffect(() => {
     const date = new Date()
@@ -77,6 +73,16 @@ export default function Issues() {
       window.removeEventListener("scroll", scroll)
       window.removeEventListener("resize", scroll)
     }
+  }, [])
+  useEffect(() => {
+    const element = collapsedHeader.current
+    if (!element) return
+    const measure = () =>
+      setCollapsedHeight(element.getBoundingClientRect().height)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [])
   useEffect(() => {
     const date = filters.day || filters.from
@@ -222,6 +228,12 @@ export default function Issues() {
       products={products}
       types={types}
       compact={compact}
+      actions={
+        <>
+          {reset}
+          {mode}
+        </>
+      }
     />
   )
   const calendar = (
@@ -236,11 +248,16 @@ export default function Issues() {
       onDay={(day) =>
         update({ day: day === filters.day ? "" : day, from: "", to: "" })
       }
-      onRange={() => setRangeOpen(true)}
     />
   )
   return (
-    <Wrapper>
+    <Wrapper
+      style={
+        {
+          "--issue-header-offset": `${scrolled ? collapsedHeight + 12 : 0}px`,
+        } as CSSProperties
+      }
+    >
       <div className="strip">
         <SlidingTabs
           className="sources"
@@ -249,37 +266,63 @@ export default function Issues() {
           onChange={(source) => update({ source })}
           label="이슈 출처"
         />
-        <label className="find">
-          <MdSearch aria-hidden />
-          <input
-            ref={searchInput}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="제목·유형·제품·CVE·KB 찾기"
-            aria-label="이슈 검색"
-          />
-          {!!search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("")
-                searchInput.current?.focus()
-              }}
-              aria-label="검색어 지우기"
-            >
-              <MdClose aria-hidden />
-            </button>
-          )}
-        </label>
+        {(filters.day || filters.from || filters.to) && (
+          <p className="selected-date mono" aria-live="polite">
+            {filters.day ||
+              `${filters.from || "처음"} - ${filters.to || "마지막"}`}
+          </p>
+        )}
       </div>
       <div className="cols">
         <aside className="lt">
-          {controls()}
-          {scrolled && (
-            <button type="button" className="to-top" onClick={top}>
-              <MdArrowUpward aria-hidden />맨 위로
+          <div className="panel filter-panel">
+            {scrolled && (
+              <button type="button" className="to-top" onClick={top}>
+                <FiArrowUp aria-hidden />맨 위로
+              </button>
+            )}
+            <label className="find">
+              <FiSearch aria-hidden />
+              <input
+                ref={searchInput}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="제목·유형·제품·CVE·KB 찾기"
+                aria-label="이슈 검색"
+              />
+              {!!search && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("")
+                    searchInput.current?.focus()
+                  }}
+                  aria-label="검색어 지우기"
+                >
+                  <FiX aria-hidden />
+                </button>
+              )}
+            </label>
+            <div className="mobile-actions">
+              <button type="button" onClick={() => setSheet("date")}>
+                <FiCalendar aria-hidden />
+                날짜 고르기
+              </button>
+              <button type="button" onClick={() => setSheet("view")}>
+                <FiSliders aria-hidden />
+                보기 설정
+              </button>
+            </div>
+            {controls()}
+            <button
+              className="range-button"
+              type="button"
+              onClick={() => setRangeOpen(true)}
+            >
+              <FiCalendar aria-hidden />
+              기간으로 찾기
             </button>
-          )}
+          </div>
         </aside>
         <div className="mid panel" data-main-col>
           <div className="heading" ref={heading}>
@@ -292,33 +335,7 @@ export default function Issues() {
               )}
               편
             </span>
-            <div className="heading-actions">
-              {mode}
-              {reset}
-              <button
-                type="button"
-                className="mobile-tool"
-                onClick={() => setSheet("date")}
-                aria-label="날짜 고르기"
-              >
-                <MdCalendarToday aria-hidden />
-              </button>
-              <button
-                type="button"
-                className="mobile-tool"
-                onClick={() => setSheet("view")}
-                aria-label="보기 설정"
-              >
-                <MdTune aria-hidden />
-              </button>
-            </div>
           </div>
-          {(filters.day || filters.from || filters.to) && (
-            <p className="selected-date" aria-live="polite">
-              {filters.day ||
-                `${filters.from || "처음"} - ${filters.to || "마지막"}`}
-            </p>
-          )}
           <div aria-live="polite">
             {ISSUE_STATES.map((state) => {
               const group = filtered.filter(
@@ -391,6 +408,7 @@ export default function Issues() {
       </div>
       <div
         className="collapsed-header"
+        ref={collapsedHeader}
         data-visible={scrolled}
         aria-hidden={!scrolled}
         {...(!scrolled ? { inert: "" } : {})}
@@ -398,8 +416,6 @@ export default function Issues() {
         <div className="collapsed-title">
           <strong>이슈 알림</strong>
           <span className="mono">{filtered.length}건</span>
-          {reset}
-          {mode}
         </div>
         {controls(true)}
       </div>
@@ -418,17 +434,17 @@ export default function Issues() {
             onClick={() => setSheet("date")}
             aria-label="날짜 고르기"
           >
-            <MdCalendarToday aria-hidden />
+            <FiCalendar aria-hidden />
           </button>
           <button
             type="button"
             onClick={() => setSheet("view")}
             aria-label="보기 설정"
           >
-            <MdTune aria-hidden />
+            <FiSliders aria-hidden />
           </button>
           <button type="button" onClick={top} aria-label="맨 위로">
-            <MdArrowUpward aria-hidden />
+            <FiArrowUp aria-hidden />
           </button>
         </div>
       )}
@@ -440,15 +456,7 @@ export default function Issues() {
           onChange={setSheet}
           label="이슈 도구 선택"
         />
-        {sheet === "filters" && (
-          <>
-            <div className="sheet-actions">
-              {mode}
-              {reset}
-            </div>
-            {controls()}
-          </>
-        )}
+        {sheet === "filters" && controls()}
         {sheet === "date" && calendar}
         {sheet === "view" && <ViewSettings {...preferences} />}
       </IssueSheet>

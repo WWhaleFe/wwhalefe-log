@@ -2,7 +2,6 @@ import { CONFIG } from "site.config"
 import Image from "next/image"
 import React from "react"
 import styled from "@emotion/styled"
-import SectionTitle from "src/components/SectionTitle"
 
 type Props = {
   className?: string
@@ -11,7 +10,6 @@ type Props = {
 const MobileProfileCard: React.FC<Props> = () => {
   return (
     <StyledWrapper>
-      <SectionTitle>Profile</SectionTitle>
       <div className="mid">
         <div className="wrapper">
           <div className="photo">
@@ -47,7 +45,7 @@ const StyledWrapper = styled.div`
 
   > .mid {
     padding: 0.5rem;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1rem;
     border-radius: 1.5rem;
     ${({ theme }) => theme.surfaces.clay}
     > .wrapper {

@@ -66,7 +66,7 @@ export const readingStyles = ({ theme }: { theme: Theme }) => css`
 `
 export const Wrapper = styled.div`
   ${readingStyles}
-  padding: 12px 0 64px;
+  padding: 8px 0 64px;
   color: ${({ theme }) => theme.colors.gray12};
   font-size: 14px;
   button,
@@ -115,13 +115,19 @@ export const Wrapper = styled.div`
   .sources .ind > span {
     padding: 0;
   }
+  /* 개수의 라임 바탕은 고른 칸에만 둔다(브리핑·블로그와 같게) */
+  .sources > button .count {
+    background: none;
+    color: inherit;
+    opacity: 0.7;
+  }
   .find {
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 40px;
-    padding: 0 16px;
-    width: 320px;
+    height: 42px;
+    padding: 0 14px;
+    width: 100%;
     max-width: 100%;
     box-sizing: border-box;
     border-radius: 999px;
@@ -130,7 +136,8 @@ export const Wrapper = styled.div`
   }
   .find svg {
     flex-shrink: 0;
-    font-size: 18px;
+    width: 16px;
+    height: 16px;
   }
   .find input {
     width: 100%;
@@ -138,7 +145,7 @@ export const Wrapper = styled.div`
     color: ${({ theme }) => theme.colors.gray12};
     background: none;
     border: 0;
-    font-size: 14px;
+    font-size: 15px;
   }
   .find button {
     display: grid;
@@ -147,10 +154,10 @@ export const Wrapper = styled.div`
   }
   .cols {
     display: grid;
-    grid-template-columns: 230px minmax(0, 1fr) 250px;
+    grid-template-columns: 250px minmax(0, 1fr) 250px;
     gap: 24px;
     align-items: start;
-    padding-top: 12px;
+    padding-top: 16px;
   }
   .lt,
   .rt,
@@ -159,8 +166,46 @@ export const Wrapper = styled.div`
     gap: 12px;
     min-width: 0;
   }
+  .lt,
+  .rt {
+    position: sticky;
+    top: calc(3.75rem + 12px + var(--issue-header-offset, 0px));
+    max-height: calc(100dvh - 3.75rem - 24px - var(--issue-header-offset, 0px));
+    overflow-y: auto;
+    scrollbar-width: none;
+    /* 스크롤 칸에 판 그림자가 잘리지 않게 여백을 둔다 */
+    margin: 0 -16px;
+    padding: 0 16px 32px;
+  }
   .lt {
     view-transition-name: sidebar-left;
+  }
+  .lt::-webkit-scrollbar,
+  .rt::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-panel {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+  .filter-controls {
+    gap: 16px;
+  }
+  .mobile-actions {
+    display: none;
+  }
+  .filter-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: ${({ theme }) => theme.colors.gray10};
+  }
+  .filter-head > span {
+    margin-right: auto;
   }
   .rt {
     view-transition-name: sidebar-right;
@@ -171,11 +216,17 @@ export const Wrapper = styled.div`
     ${({ theme }) => theme.surfaces.clay}
   }
   .panel > h3,
-  .view-settings > h3 {
+  .view-settings > h3,
+  .issue-calendar > h3 {
+    margin: 2px 4px 10px;
     font-size: 13px;
     font-weight: 600;
-    padding: 4px 4px 8px;
-    color: ${({ theme }) => theme.colors.gray11};
+    color: ${({ theme }) => theme.colors.gray10};
+  }
+  .filter-group > h3 {
+    margin: 0 4px 8px;
+    font-size: 13px;
+    color: ${({ theme }) => theme.colors.gray10};
   }
   .state-list button {
     display: flex;
@@ -183,11 +234,17 @@ export const Wrapper = styled.div`
     gap: 8px;
     width: 100%;
     box-sizing: border-box;
-    min-height: 40px;
-    padding: 0 12px;
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 15px;
+    line-height: 22px;
     border-radius: 12px;
     color: ${({ theme }) => theme.colors.gray11};
     font-weight: 500;
+  }
+  .state-list .name {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .state-list .mono {
     margin-left: auto;
@@ -217,8 +274,8 @@ export const Wrapper = styled.div`
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 30px;
-    padding: 4px 12px;
+    height: 32px;
+    padding: 0 12px;
     border-radius: 999px;
     font-size: 13px;
     max-width: 100%;
@@ -259,41 +316,47 @@ export const Wrapper = styled.div`
     line-height: 32px;
     font-weight: 700;
   }
-  .heading-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
-  }
-  .sheet-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .reset-button,
-  .to-top,
-  .range-button,
-  .today-button,
-  .default-settings {
+  .reset-button {
+    height: 32px;
+    padding: 0 12px;
     border-radius: 999px;
-    padding: 8px 12px;
     font-size: 12px;
+    color: ${({ theme }) => theme.colors.gray11};
     ${({ theme }) => theme.surfaces.claySoft}
   }
   .reset-button:disabled {
     box-shadow: none;
   }
-  .to-top {
+  .to-top,
+  .range-button {
     display: flex;
-    gap: 8px;
+    gap: 7px;
     align-items: center;
     justify-content: center;
+    width: 100%;
+    height: 36px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    ${({ theme }) => theme.surfaces.claySoft}
+  }
+  .to-top {
+    border: 1px dashed ${({ theme }) => theme.surfaces.hairline};
+    background: none;
+    box-shadow: none;
+    font-weight: 500;
+    color: ${({ theme }) => theme.colors.gray11};
+  }
+  .to-top svg,
+  .range-button svg {
+    width: 15px;
+    height: 15px;
   }
   .selected-date {
-    padding: 0 16px 12px;
-    font-size: 12px;
-    color: ${({ theme }) => theme.colors.gray11};
+    margin: 0;
+    padding: 0 12px;
+    text-align: right;
+    overflow-wrap: anywhere;
   }
   .group-title {
     display: flex;
@@ -343,17 +406,18 @@ export const Wrapper = styled.div`
     display: flex;
     align-items: center;
     gap: 4px;
-    padding-bottom: 8px;
+    margin-bottom: 6px;
   }
   .calendar-heading select {
     min-width: 0;
     border-radius: 999px;
-    font-size: 12px;
-    padding: 4px;
+    appearance: none;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 3px 11px;
     color: ${({ theme }) => theme.colors.gray12};
     ${({ theme }) => theme.surfaces.well}
   }
-  .calendar-heading button,
   .range-nav button {
     display: grid;
     place-items: center;
@@ -362,6 +426,18 @@ export const Wrapper = styled.div`
     padding: 0;
     border-radius: 999px;
     ${({ theme }) => theme.surfaces.claySoft}
+  }
+  .calendar-heading button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: ${({ theme }) => theme.colors.gray11};
   }
   .calendar-heading button:first-of-type {
     margin-left: auto;
@@ -374,19 +450,31 @@ export const Wrapper = styled.div`
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     text-align: center;
-    font: 12px/32px ${({ theme }) => theme.variables.monoFont};
+    gap: 1px;
     color: ${({ theme }) => theme.colors.gray10};
   }
   .calendar button,
   .calendar > span {
     position: relative;
-    height: 36px;
+    height: 30px;
     text-align: center;
+  }
+  .calendar .weekday {
+    height: auto;
+    padding: 2px 0;
     font-size: 12px;
   }
+  .calendar .sunday {
+    color: ${({ theme }) => (theme.scheme === "dark" ? "#ff6369" : "#d6383e")};
+  }
   .calendar button {
+    padding: 0;
+    font: 12.5px/30px ${({ theme }) => theme.variables.monoFont};
     border-radius: 999px;
     color: ${({ theme }) => theme.colors.gray12};
+  }
+  .calendar button.has-issues {
+    font-weight: 600;
   }
   .calendar button:hover:not(:disabled) {
     ${({ theme }) => theme.surfaces.hover}
@@ -400,7 +488,7 @@ export const Wrapper = styled.div`
   }
   .day-dots {
     position: absolute;
-    bottom: 3px;
+    bottom: 2px;
     left: 0;
     right: 0;
     display: flex;
@@ -418,13 +506,32 @@ export const Wrapper = styled.div`
     margin: 0;
     color: ${({ theme }) => theme.colors.gray10};
   }
-  .today-button {
-    margin-top: 8px;
+  .calendar-note,
+  .saved {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: ${({ theme }) => theme.colors.gray10};
+    font-size: 12px;
+    line-height: 18px;
   }
-  .range-button {
-    width: 100%;
-    text-align: center;
-    margin-top: 12px;
+  .calendar-note {
+    margin: 6px 4px 0;
+  }
+  .calendar-note p {
+    margin: 0;
+  }
+  .today-button,
+  .saved button {
+    flex-shrink: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: ${({ theme }) => theme.colors.gray11};
+    font-size: 12px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .briefing-links a {
     display: flex;
@@ -447,43 +554,99 @@ export const Wrapper = styled.div`
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 48px;
-    font-size: 12px;
+    margin-bottom: 7px;
+  }
+  .setting-name {
+    flex: 0 0 44px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font-size: 13px;
+    line-height: 1.25;
+    color: ${({ theme }) => theme.colors.gray11};
+  }
+  .name-line {
+    display: flex;
+    justify-content: space-between;
   }
   .stepper {
     display: flex;
     align-items: center;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .stepper .arr {
+    display: grid;
+    place-items: center;
+    flex: 0 0 20px;
+    width: 20px;
+    height: 30px;
+    padding: 0;
+    border: 0;
     border-radius: 999px;
+    background: none;
+    color: ${({ theme }) => theme.colors.gray11};
+  }
+  .tog {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 30px;
     padding: 3px;
+    border-radius: 999px;
     ${({ theme }) => theme.surfaces.well}
   }
-  .stepper button {
+  .tog .thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc((100% - 6px) / var(--n));
+    border-radius: 999px;
+    transform: translateX(calc(100% * var(--i)));
+    transition: transform 380ms cubic-bezier(0.4, 0, 0.2, 1);
+    ${({ theme }) => theme.surfaces.activePill}
+  }
+  .tog button {
+    position: relative;
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 32px;
+    min-width: 0;
     padding: 0;
+    border: 0;
     border-radius: 999px;
+    background: none;
+    font-size: 12.5px;
+    line-height: 1;
+    font-weight: 500;
+    color: ${({ theme }) => theme.colors.gray11};
+    transition: color 150ms ease;
   }
-  .stepper output {
-    display: grid;
-    place-items: center;
-    min-width: 56px;
-    min-height: 32px;
-    border-radius: 999px;
-    ${({ theme }) => theme.surfaces.claySoft}
+  .tog button.on {
+    ${({ theme }) => theme.surfaces.activePill}
+    background: none;
+    box-shadow: none;
   }
-  .default-settings {
-    display: block;
-    margin: 12px auto 0;
+  .tog button:not(.on):hover,
+  .stepper .arr:hover:not(:disabled),
+  .calendar-heading button:hover:not(:disabled) {
+    color: ${({ theme }) => theme.colors.gray12};
+    ${({ theme }) => theme.surfaces.hover}
+  }
+  .saved {
+    margin: 8px 2px 0;
   }
   .collapsed-header {
     position: fixed;
     top: calc(3.75rem + 12px);
     left: 50%;
     transform: translateX(-50%);
-    width: calc(100% - 48px);
-    max-width: 1584px;
+    box-sizing: border-box;
+    width: calc(100% - 32px);
+    max-width: 1648px;
     z-index: ${zIndexes.header - 2};
     border-radius: 24px;
     padding: 12px;
@@ -501,37 +664,52 @@ export const Wrapper = styled.div`
     gap: 12px;
   }
   .collapsed-title strong {
-    font-size: 16px;
+    font-size: 18px;
     font-weight: 600;
-  }
-  .collapsed-title .reset-button {
-    margin-left: auto;
   }
   .compact-filters {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px 16px;
+    gap: 6px;
     margin-top: 8px;
   }
-  .compact-filters .panel {
-    background: none;
-    border: 0;
-    box-shadow: none;
+  .compact-filters .filter-head {
+    gap: 6px;
+  }
+  .compact-filters .filter-head > span {
+    display: none;
+  }
+  .compact-filters .reset-button,
+  .compact-filters .filter-mode {
+    height: 24px;
+  }
+  .compact-filters .filter-mode {
+    padding: 2px;
+  }
+  .compact-filters .filter-mode > button,
+  .compact-filters .filter-mode .ind > span {
+    height: 20px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .compact-filters .filter-mode .ind > span {
     padding: 0;
   }
   .compact-filters h3 {
     display: none;
   }
   .compact-filters .states {
-    flex-shrink: 0;
+    min-width: 0;
   }
   .compact-filters .state-list {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
   }
   .compact-filters .state-list button {
-    min-height: 22px;
+    min-height: 24px;
+    height: 24px;
     font-size: 12px;
     padding: 0 8px;
     width: auto;
@@ -544,12 +722,11 @@ export const Wrapper = styled.div`
     gap: 4px;
   }
   .compact-filters .chips button {
-    min-height: 22px;
+    height: 24px;
     padding: 0 8px;
     font-size: 12px;
   }
-  .floating-actions,
-  .mobile-tool {
+  .floating-actions {
     display: none;
   }
   .issue-dialog {
@@ -588,9 +765,51 @@ export const Wrapper = styled.div`
     border-radius: 999px;
     ${({ theme }) => theme.surfaces.claySoft}
   }
+  /* 브리핑의 아래 창과 같은 모양: 화면 아래에 붙고 손잡이·탭·닫기 순서 */
   .issue-sheet {
-    width: 480px;
-    margin: auto auto 12px;
+    width: 100%;
+    max-width: 100%;
+    max-height: 85dvh;
+    margin: auto 0 0;
+    padding: 8px 12px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+  }
+  .issue-sheet::backdrop {
+    backdrop-filter: none;
+    background: rgba(0, 0, 0, 0.5);
+  }
+  .grab {
+    width: 40px;
+    height: 4px;
+    margin: 4px auto 12px;
+    border-radius: 999px;
+    overflow: hidden;
+    text-indent: 100%;
+    white-space: nowrap;
+    background: ${({ theme }) => theme.surfaces.hairline};
+  }
+  .sheet-close {
+    width: 100%;
+    height: 40px;
+    margin-top: 12px;
+    text-align: center;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+    ${({ theme }) => theme.surfaces.claySoft}
+  }
+  .issue-sheet .issue-calendar > h3,
+  .issue-sheet .view-settings > h3 {
+    display: none;
+  }
+  .issue-sheet .issue-calendar .calendar button {
+    height: 40px;
+    font-size: 14px;
+    line-height: 40px;
+  }
+  .issue-sheet .tog,
+  .issue-sheet .stepper .arr {
+    height: 36px;
   }
   .sheet-tabs {
     display: flex;
@@ -598,9 +817,6 @@ export const Wrapper = styled.div`
     > button {
       flex: 1;
     }
-  }
-  .sheet-actions {
-    margin-bottom: 12px;
   }
   .range-dialog {
     width: 720px;
@@ -647,10 +863,27 @@ export const Wrapper = styled.div`
       transform: translateY(0);
     }
   }
-  @media (min-width: 1024px) and (max-width: 1350px) {
+  /* 넓은 화면은 왼쪽 판의 필터가 늘 보이므로 접힌 머리에는 제목만 둔다 */
+  @media (min-width: 1024px) {
+    .collapsed-header .compact-filters {
+      display: none;
+    }
+  }
+  @media (min-width: 1024px) and (max-width: 1279px) {
     .cols {
-      grid-template-columns: 180px minmax(0, 1fr) 220px;
-      gap: 12px;
+      grid-template-columns: 200px minmax(0, 1fr) 200px;
+    }
+    .rt .stepper .arr {
+      display: none;
+    }
+    .rt .calendar-heading select {
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+    .rt .calendar-heading button {
+      flex-basis: 24px;
+      width: 24px;
+      height: 24px;
     }
     .collection article[data-view="small"] {
       grid-template-columns: minmax(0, 1fr);
@@ -662,16 +895,52 @@ export const Wrapper = styled.div`
   @media (max-width: 1023px) {
     .cols {
       display: block;
-      padding-top: 8px;
+      padding-top: 12px;
     }
     .rt,
     .lt .tag-group,
-    .lt h3,
+    .lt .filter-group h3,
     .lt .to-top {
       display: none;
     }
     .lt {
-      margin-bottom: 8px;
+      position: static;
+      max-height: none;
+      overflow: visible;
+      margin: 0 0 12px;
+      padding: 0;
+    }
+    .lt .filter-panel {
+      padding: 0;
+      background: none;
+      border: 0;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    .lt .filter-controls {
+      gap: 8px;
+    }
+    .mobile-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .mobile-actions button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-width: 0;
+      height: 40px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 600;
+      ${({ theme }) => theme.surfaces.claySoft}
+    }
+    .mobile-actions svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
     }
     .lt .state-list {
       display: grid;
@@ -679,24 +948,18 @@ export const Wrapper = styled.div`
       gap: 4px;
     }
     .lt .state-list button {
-      padding: 0 8px;
-      font-size: 12px;
+      padding: 7px 10px;
+      font-size: 13px;
       gap: 6px;
     }
-    .mobile-tool {
-      display: grid;
-      place-items: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 999px;
-      font-size: 18px;
+    .lt .state-list button[data-state="none"] {
       ${({ theme }) => theme.surfaces.claySoft}
     }
     .floating-actions {
       position: fixed;
       z-index: ${zIndexes.header - 1};
-      right: 16px;
-      bottom: calc(20px + env(safe-area-inset-bottom));
+      right: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
       display: flex;
       gap: 4px;
       padding: 4px;
@@ -707,10 +970,13 @@ export const Wrapper = styled.div`
       position: relative;
       display: grid;
       place-items: center;
-      width: 40px;
-      height: 40px;
+      width: 42px;
+      height: 42px;
       border-radius: 999px;
-      font-size: 20px;
+    }
+    .floating-actions svg {
+      width: 18px;
+      height: 18px;
     }
     .active-dot {
       position: absolute;
@@ -726,8 +992,11 @@ export const Wrapper = styled.div`
     .compact-filters .tag-group {
       display: none;
     }
-    .issue-sheet {
-      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    /* 초기화·AND/OR 는 제목 줄 오른쪽, 진행 상태 바로 위에 둔다 */
+    .compact-filters .filter-head {
+      position: absolute;
+      top: 12px;
+      right: 12px;
     }
   }
   @media (max-width: 767px) {
@@ -740,13 +1009,13 @@ export const Wrapper = styled.div`
       display: flex;
       > button {
         flex: 1;
-        height: 38px;
         padding: 0 4px;
-        font-size: 13px;
       }
-    }
-    .find {
-      width: 100%;
+      > button,
+      .ind > span {
+        height: 32px;
+        font-size: 14px;
+      }
     }
     .mid {
       padding: 16px 8px 8px;
@@ -762,18 +1031,8 @@ export const Wrapper = styled.div`
       grid-template-columns: minmax(0, 1fr);
       grid-auto-rows: auto;
     }
-    .collapsed-header {
-      width: calc(100% - 24px);
-    }
     .collapsed-title {
       gap: 8px;
-    }
-    .collapsed-title strong {
-      font-size: 14px;
-    }
-    .collapsed-title .filter-mode > button {
-      padding: 0 8px;
-      font-size: 12px;
     }
     .range-calendars {
       grid-template-columns: minmax(0, 1fr);
