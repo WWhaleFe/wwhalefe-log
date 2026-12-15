@@ -25,6 +25,8 @@ export type TIssue = {
   occurredAt?: string
   resolvedAt?: string
   relatedIds: string[]
+  linkedIds: string[]
+  linkedReason?: string
 }
 
 export type TPost = {

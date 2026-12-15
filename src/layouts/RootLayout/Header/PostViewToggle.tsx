@@ -4,6 +4,7 @@ import { getCookie } from "cookies-next"
 import React, { useEffect, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import {
+  MdAccountTree,
   MdViewAgenda,
   MdViewList,
   MdGridView,
@@ -14,6 +15,7 @@ import {
 import Tooltip from "src/components/Tooltip"
 import usePostView, {
   POST_VIEW_COOKIE,
+  ISSUE_VIEW_COOKIE,
   parsePostView,
   PostView,
 } from "src/hooks/usePostView"
@@ -21,7 +23,7 @@ import { animateFeedUpdate } from "src/libs/utils/viewTransition"
 import { zIndexes } from "src/styles/zIndexes"
 import HeaderIconButton from "./HeaderIconButton"
 
-const options = [
+const feedOptions = [
   { value: "large", name: "큰 카드", Icon: MdViewAgenda },
   { value: "small", name: "작은 목록", Icon: MdViewList },
   { value: "grid", name: "그리드", Icon: MdGridView },
@@ -29,8 +31,18 @@ const options = [
   { value: "title", name: "제목만", Icon: MdNotes },
 ] as const
 
+const issueOptions = [
+  { value: "bundle", name: "묶음", Icon: MdAccountTree } as const,
+  ...feedOptions,
+]
+
 export default function PostViewToggle() {
   const issues = useRouter().pathname === "/issues"
+  const options: readonly {
+    value: PostView
+    name: string
+    Icon: typeof MdViewAgenda
+  }[] = issues ? issueOptions : feedOptions
   const [view, setView] = usePostView()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -48,8 +60,8 @@ export default function PostViewToggle() {
     if (restore) trigger.current?.focus()
   }
   useEffect(() => {
-    const saved = getCookie(issues ? "issue-view" : POST_VIEW_COOKIE)
-    setView(parsePostView(saved, issues ? "small" : "large"))
+    const saved = getCookie(issues ? ISSUE_VIEW_COOKIE : POST_VIEW_COOKIE)
+    setView(parsePostView(saved, issues ? "bundle" : "large", issues))
   }, [setView, issues])
   useEffect(() => {
     if (!open) return
@@ -74,7 +86,7 @@ export default function PostViewToggle() {
       window.removeEventListener("resize", measure)
       window.removeEventListener("scroll", measure, true)
     }
-  }, [open, view])
+  }, [open, view, options])
   const select = (value: PostView) => {
     animateFeedUpdate(() => setView(value))
     close(true)

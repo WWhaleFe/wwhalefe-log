@@ -46,7 +46,14 @@ const Tag: React.FC<Props> = ({ children, issues = false }) => {
   }
 
   return (
-    <Tooltip hoverOnly content="누르면 이 태그 글만 · 우클릭하면 제외">
+    <Tooltip
+      hoverOnly
+      content={
+        issues
+          ? "누르면 이 태그 이슈만"
+          : "누르면 이 태그 글만 · 우클릭하면 제외"
+      }
+    >
       <StyledWrapper onClick={handleClick} onContextMenu={handleContextMenu}>
         {children}
       </StyledWrapper>
