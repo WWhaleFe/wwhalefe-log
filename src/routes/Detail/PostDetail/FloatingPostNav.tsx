@@ -1,3 +1,4 @@
+import useIssuesQuery from "src/hooks/useIssuesQuery"
 import Tooltip from "src/components/Tooltip"
 import styled from "@emotion/styled"
 import Link from "next/link"
@@ -14,7 +15,9 @@ type Props = {
 }
 
 const FloatingPostNav: React.FC<Props> = ({ data }) => {
-  const posts = usePostsQuery()
+  const blog = usePostsQuery()
+  const issues = useIssuesQuery()
+  const posts = data.issue ? issues : blog
   const { older, newer } = getAdjacentPosts(posts, data.slug)
   const [isPagerVisible, setIsPagerVisible] = useState(false)
 
@@ -43,11 +46,11 @@ const FloatingPostNav: React.FC<Props> = ({ data }) => {
       ) : (
         <span />
       )}
-      <Tooltip content="블로그 홈">
+      <Tooltip content={data.issue ? "이슈 알림" : "블로그 홈"}>
         <Link
-          href="/"
+          href={data.issue ? "/issues" : "/"}
           className="home"
-          aria-label="블로그 홈"
+          aria-label={data.issue ? "이슈 알림" : "블로그 홈"}
           onClick={handleLinkClick}
         >
           <MdHome aria-hidden />

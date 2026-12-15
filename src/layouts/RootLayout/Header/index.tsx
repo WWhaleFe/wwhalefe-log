@@ -33,20 +33,27 @@ const Header: React.FC<Props> = ({ fullWidth }) => {
           <Logo />
           <div className="nav">
             <ViewSlot
-              data-visible={router.pathname === "/"}
-              aria-hidden={router.pathname !== "/"}
-              {...(router.pathname !== "/" ? { inert: "" } : {})}
+              data-visible={["/", "/issues"].includes(router.pathname)}
+              aria-hidden={!["/", "/issues"].includes(router.pathname)}
+              {...(!["/", "/issues"].includes(router.pathname)
+                ? { inert: "" }
+                : {})}
             >
               <div>
                 <PostViewToggle />
               </div>
             </ViewSlot>
             <ThemeToggle />
-            <ModeToggle />
+            <div className="desktop-mode">
+              <ModeToggle />
+            </div>
             <NavBar />
           </div>
         </div>
       </StyledWrapper>
+      <MobileMode>
+        <ModeToggle />
+      </MobileMode>
     </>
   )
 }
@@ -91,6 +98,15 @@ const StyledWrapper = styled.div`
   margin: 0.75rem auto 0;
   border-radius: 1.5rem;
   ${({ theme }) => theme.surfaces.bar}
+
+  .desktop-mode {
+    display: flex;
+  }
+  @media (max-width: 767px) {
+    .desktop-mode {
+      display: none;
+    }
+  }
 
   .container {
     display: flex;
@@ -166,6 +182,21 @@ const ViewSlot = styled.div`
     &,
     button {
       transition: none;
+    }
+  }
+`
+
+const MobileMode = styled.div`
+  display: none;
+  @media (max-width: 767px) {
+    display: block;
+    margin: 12px 16px 0;
+    > div {
+      display: flex;
+      width: 100%;
+    }
+    button {
+      flex: 1;
     }
   }
 `

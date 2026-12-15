@@ -196,6 +196,7 @@ export const StyledRoot = styled.div`
     view-transition-name: src-bar;
   }
   .srcs {
+    position: relative;
     padding: 4px;
   }
   .srcbar > .seg {
@@ -216,6 +217,40 @@ export const StyledRoot = styled.div`
     opacity: 0.55;
   }
   .srcs > button.on .c {
+    opacity: 1;
+    background: var(--accent);
+    color: var(--accent-text);
+    border-radius: var(--pill);
+    padding: 0 0.375rem;
+  }
+  .srcs.tabs-sliding > button.on {
+    background: transparent;
+    box-shadow: none;
+    color: var(--t11);
+  }
+  .srcs.tabs-sliding > button.on .c {
+    background: none;
+    color: inherit;
+    opacity: 0.7;
+  }
+  .srcs .tabs-ind {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    box-shadow: var(--pill-sh);
+  }
+  .srcs .tabs-ind > span {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    white-space: nowrap;
+  }
+  .srcs .tabs-ind .c {
     opacity: 1;
     background: var(--accent);
     color: var(--accent-text);

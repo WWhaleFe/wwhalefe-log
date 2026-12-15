@@ -15,7 +15,20 @@ export type AppPropsWithLayout = AppProps & {
 export type TPostStatus = "Private" | "Public" | "PublicOnDetail"
 export type TPostType = "Post" | "Paper" | "Page"
 
+export type TIssue = {
+  source: "MS" | "AWS"
+  state: "진행 중" | "해결책 있음" | "해결됨"
+  severity: "긴급" | "높음"
+  kind: "이슈" | "해결편"
+  products: string[]
+  key: string
+  occurredAt?: string
+  resolvedAt?: string
+  relatedIds: string[]
+}
+
 export type TPost = {
+  issue?: TIssue
   id: string
   date: { start_date: string }
   type: TPostType[]

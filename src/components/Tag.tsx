@@ -11,20 +11,28 @@ import { navigateWithTransition } from "src/libs/utils/viewTransition"
 
 type Props = {
   children: string
+  issues?: boolean
 }
 
-const Tag: React.FC<Props> = ({ children }) => {
+const Tag: React.FC<Props> = ({ children, issues = false }) => {
   const router = useRouter()
 
   // 글 카드 링크 안에 있으므로 카드의 글 이동이 함께 실행되지 않게 막는다
   const handleClick = (e: MouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     e.stopPropagation()
-    navigateWithTransition({ pathname: "/", query: { tag: children } })
+    navigateWithTransition({
+      pathname: issues ? "/issues" : "/",
+      query: { tag: children },
+    })
   }
   const handleContextMenu = (e: MouseEvent<HTMLDivElement>) => {
     e.preventDefault()
     e.stopPropagation()
+    if (issues) {
+      navigateWithTransition({ pathname: "/issues", query: { tag: children } })
+      return
+    }
     navigateWithTransition({
       pathname: "/",
       query:

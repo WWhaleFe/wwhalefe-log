@@ -1,12 +1,13 @@
+import { countOpenIssues } from "src/routes/Issues/incidents"
 import Detail from "src/routes/Detail"
 import { filterPosts } from "src/libs/utils/notion"
 import { CONFIG } from "site.config"
 import { NextPageWithLayout } from "../types"
 import CustomError from "src/routes/Error"
-import { getRecordMap, getPosts } from "src/apis"
+import { getRecordMap, getAllPosts } from "src/apis"
 import MetaConfig from "src/components/MetaConfig"
 import { GetStaticProps } from "next"
-import { queryClient } from "src/libs/react-query"
+import { createPageQueryClient } from "src/libs/react-query"
 import { queryKey } from "src/constants/queryKey"
 import { dehydrate } from "@tanstack/react-query"
 import usePostQuery from "src/hooks/usePostQuery"
@@ -18,7 +19,7 @@ const filter: FilterPostsOptions = {
 }
 
 export const getStaticPaths = async () => {
-  const posts = await getPosts()
+  const posts = await getAllPosts()
   const filteredPost = filterPosts(posts, filter)
 
   return {
@@ -28,10 +29,16 @@ export const getStaticPaths = async () => {
 }
 
 export const getStaticProps: GetStaticProps = async (context) => {
+  const queryClient = createPageQueryClient()
   const slug = context.params?.slug
 
-  const posts = await getPosts()
-  const feedPosts = filterPosts(posts)
+  const posts = await getAllPosts()
+  const feedPosts = filterPosts(posts.filter((post) => !post.issue))
+  const issues = posts.filter((post) => post.issue)
+  queryClient.setQueryData(
+    queryKey.openIssueCount(),
+    countOpenIssues(filterPosts(issues))
+  )
   await queryClient.prefetchQuery(queryKey.posts(), () => feedPosts)
 
   const detailPosts = filterPosts(posts, filter)
@@ -39,6 +46,8 @@ export const getStaticProps: GetStaticProps = async (context) => {
   if (!postDetail) {
     return { notFound: true, revalidate: CONFIG.revalidateTime }
   }
+  if (postDetail.issue)
+    queryClient.setQueryData(queryKey.issues(), filterPosts(issues))
   const recordMap = await getRecordMap(postDetail.id)
 
   await queryClient.prefetchQuery(queryKey.post(`${slug}`), () => ({
@@ -69,7 +78,7 @@ const DetailPage: NextPageWithLayout = () => {
   const meta = {
     title: post.title,
     date: new Date(date).toISOString(),
-    image: image,
+    image: image.startsWith("/") ? `${CONFIG.link}${image}` : image,
     description: post.summary || "",
     type: post.type[0],
     url: `${CONFIG.link}/${encodeURIComponent(post.slug)}`,

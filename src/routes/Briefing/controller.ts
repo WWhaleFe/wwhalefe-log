@@ -671,6 +671,85 @@ export function mountBriefing(
     })
     return anims
   }
+  type TabSnap = {
+    left: number
+    top: number
+    width: number
+    height: number
+    index: number
+  }
+  function snapTabs(): TabSnap | null {
+    const strip = root.querySelector<HTMLElement>(".srcs")
+    const buttons = Array.from(
+      strip?.querySelectorAll<HTMLElement>(":scope > button") ?? []
+    )
+    const on = buttons.find((button) => button.classList.contains("on"))
+    return on
+      ? {
+          left: on.offsetLeft,
+          top: on.offsetTop,
+          width: on.offsetWidth,
+          height: on.offsetHeight,
+          index: buttons.indexOf(on),
+        }
+      : null
+  }
+  function slideTabs(prev: TabSnap | null) {
+    const strip = root.querySelector<HTMLElement>(".srcs")
+    if (!strip || !prev || reduced()) return []
+    const buttons = Array.from(
+      strip.querySelectorAll<HTMLElement>(":scope > button")
+    )
+    const on = buttons.find((button) => button.classList.contains("on"))
+    if (!on || !on.offsetWidth) return []
+    const clip = (rect: Omit<TabSnap, "index">) =>
+      `inset(${rect.top}px ${strip.clientWidth - rect.left - rect.width}px ${
+        strip.clientHeight - rect.top - rect.height
+      }px ${rect.left}px round 999px)`
+    const layer = document.createElement("span")
+    layer.className = "tabs-ind"
+    layer.setAttribute("aria-hidden", "true")
+    buttons.forEach((button) => {
+      const copy = document.createElement("span")
+      const style = getComputedStyle(button)
+      copy.innerHTML = button.innerHTML
+      Object.assign(copy.style, {
+        left: `${button.offsetLeft}px`,
+        top: `${button.offsetTop}px`,
+        width: `${button.offsetWidth}px`,
+        height: `${button.offsetHeight}px`,
+        fontSize: style.fontSize,
+        fontWeight: style.fontWeight,
+        gap: style.gap,
+      })
+      layer.append(copy)
+    })
+    const to = clip({
+      left: on.offsetLeft,
+      top: on.offsetTop,
+      width: on.offsetWidth,
+      height: on.offsetHeight,
+    })
+    layer.style.clipPath = to
+    strip.classList.add("tabs-sliding")
+    strip.append(layer)
+    const distance = Math.abs(buttons.indexOf(on) - prev.index)
+    const animation = layer.animate(
+      [{ clipPath: clip(prev) }, { clipPath: to }],
+      {
+        duration: 380 + Math.min(3, Math.max(0, distance - 1)) * 60,
+        easing: "cubic-bezier(.2,0,0,1)",
+      }
+    )
+    animation.pause()
+    animation.finished
+      .catch(() => {})
+      .finally(() => {
+        layer.remove()
+        strip.classList.remove("tabs-sliding")
+      })
+    return [animation]
+  }
   async function go(src: string, date: string) {
     if (navigating || (src === doc.key && date === doc.date)) {
       closeSheet()
@@ -689,12 +768,16 @@ export function mountBriefing(
       to = dates.indexOf(date)
     const dist = from < 0 || to < 0 ? 0 : Math.abs(to - from)
     const prev = snapStrip()
+    const prevTabs = src !== doc.key ? snapTabs() : null
     let slides: Animation[] = []
     const update = async () => {
       const completed = await show(src, date)
       if (!completed) return
       // 새 줄을 그린 즉시 출발 자리에 세워 두고(멈춤), 화면 전환이 보이기 시작할 때 함께 출발한다
-      slides = slideStrip(prev, dist, to >= from ? 1 : -1)
+      slides = [
+        ...slideStrip(prev, dist, to >= from ? 1 : -1),
+        ...slideTabs(prevTabs),
+      ]
       await afterRouteRender()
       const next = document.querySelector<HTMLElement>(".bf")
       const at = Number(next?.dataset.collapse) || 0

@@ -1,3 +1,4 @@
+import useIssuesQuery from "src/hooks/useIssuesQuery"
 import styled from "@emotion/styled"
 import Link from "next/link"
 import React from "react"
@@ -30,7 +31,9 @@ type Props = {
 }
 
 const PostNavigation: React.FC<Props> = ({ data }) => {
-  const posts = usePostsQuery()
+  const blog = usePostsQuery()
+  const issues = useIssuesQuery()
+  const posts = data.issue ? issues : blog
   const { newer, older } = getAdjacentPosts(posts, data.slug)
 
   const related = posts

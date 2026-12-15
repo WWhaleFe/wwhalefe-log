@@ -1,6 +1,11 @@
 import { ExtendedRecordMap } from "notion-types"
 import { CONFIG } from "site.config"
-import { getFileUrl, notionRequest, stripFileSignature } from "./notionApi"
+import {
+  getFileUrl,
+  getImageApiUrl,
+  notionRequest,
+  stripFileSignature,
+} from "./notionApi"
 
 // 공식 API 블록을 react-notion-x 가 쓰는 recordMap 형식으로 변환한다
 
@@ -104,7 +109,10 @@ const convertBlock = (block: any) => {
         properties: withCaption(data, { link: [[data.url]] }),
       }
     case "image": {
-      const url = stripFileSignature(getFileUrl(data) ?? "")
+      const url =
+        data.type === "file"
+          ? getImageApiUrl("block", block)
+          : getFileUrl(data) ?? ""
       return {
         type: "image",
         properties: withCaption(data, { source: [[url]] }),

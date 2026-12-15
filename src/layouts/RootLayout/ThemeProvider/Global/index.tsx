@@ -47,6 +47,16 @@ export const Global = () => {
         }
         /* 날짜 줄: 화면 전환 동안 옛 줄 사진은 감추고 새 줄을 실제 화면 그대로 보여 준다.
            미끄러짐은 controller 가 실제 단추에 직접 준다(줄이 한 덩어리로 움직이게) */
+        html.briefingtx .bf .srcs {
+          view-transition-name: bf-tabs;
+        }
+        html.briefingtx::view-transition-group(bf-tabs),
+        html.briefingtx::view-transition-new(bf-tabs) {
+          animation: none;
+        }
+        html.briefingtx::view-transition-old(bf-tabs) {
+          display: none;
+        }
         html.briefingtx .bf .dates {
           view-transition-name: bf-dates;
         }

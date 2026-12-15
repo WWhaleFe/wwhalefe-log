@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { useRouter } from "next/router"
+import useActiveTab from "src/hooks/useActiveTab"
 import { useEffect, useState } from "react"
 import { CONFIG } from "site.config"
 import styled from "@emotion/styled"
@@ -8,7 +8,7 @@ import { handleLinkClick } from "src/libs/utils/viewTransition"
 const SCROLL_TOP_THRESHOLD = 8
 
 const Logo = () => {
-  const router = useRouter()
+  const active = useActiveTab()
   const [isAtTop, setIsAtTop] = useState(true)
 
   useEffect(() => {
@@ -30,10 +30,10 @@ const Logo = () => {
       {CONFIG.blog.title}
       {/* 늘 그려 두고 여닫기만 해서 Blog ↔ Briefing 전환 때 이 글자만 옆으로 펼쳐지고 접힌다 */}
       <span
-        className={`sub ${router.asPath.startsWith("/briefing") ? "on" : ""}`}
-        aria-hidden={!router.asPath.startsWith("/briefing")}
+        className={`sub ${active !== "blog" ? "on" : ""}`}
+        aria-hidden={active === "blog"}
       >
-        <span>/ briefing</span>
+        <span>/ {active === "blog" ? "briefing" : active}</span>
       </span>
     </StyledWrapper>
   )

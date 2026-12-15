@@ -1,7 +1,7 @@
 import { createHash, createHmac } from "crypto"
 import type { NextApiRequest } from "next"
 import { CONFIG } from "site.config"
-import { getPosts } from "src/apis"
+import { getAllPosts } from "src/apis"
 import { notionRequest } from "src/apis/notion-client/notionApi"
 
 const TITLE_CACHE_MS = 10 * 60 * 1000
@@ -33,6 +33,7 @@ export const classifyReferrer = (referrer: string, siteHost: string) => {
 export const resolveVisitPath = (path: string, titles: Map<string, string>) => {
   const pathname = path.split(/[?#]/)[0]
   if (pathname === "/") return { path: "/", title: "홈" }
+  if (pathname === "/issues") return { path: "/issues", title: "이슈 알림" }
   if (!/^\/[^/]+$/.test(pathname)) return null
   try {
     const slug = decodeURIComponent(pathname.slice(1))
@@ -55,7 +56,7 @@ const getTitles = async () => {
   if (titleCache && titleCache.expires > Date.now()) return titleCache.titles
   // 동시에 들어온 요청은 같은 글 목록 조회를 기다린다
   if (!titleLoading) {
-    titleLoading = getPosts()
+    titleLoading = getAllPosts()
       .then((posts) => {
         const titles = new Map(posts.map((post) => [post.slug, post.title]))
         titleCache = { titles, expires: Date.now() + TITLE_CACHE_MS }
@@ -97,7 +98,10 @@ export const recordVisit = (
 ) => {
   const referral = classifyReferrer(visit.referrer, new URL(CONFIG.link).host)
   return notionRequest("pages", {
-    parent: { type: "data_source_id", data_source_id: CONFIG.visits.dataSourceId },
+    parent: {
+      type: "data_source_id",
+      data_source_id: CONFIG.visits.dataSourceId,
+    },
     properties: {
       글: { title: rt(page.title) },
       날짜: { date: { start: visit.date } },

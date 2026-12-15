@@ -20,15 +20,22 @@ export const getColorClassByName = (name: string): string => {
 type Props = {
   children: string
   readOnly?: boolean
+  issueSource?: "MS" | "AWS"
 }
 
-const Category: React.FC<Props> = ({ readOnly = false, children }) => {
+const Category: React.FC<Props> = ({
+  readOnly = false,
+  children,
+  issueSource,
+}) => {
   // 글 카드 링크 안에 있으므로 카드의 글 이동이 함께 실행되지 않게 막는다
   const handleClick = (e: MouseEvent<HTMLDivElement>) => {
     if (readOnly) return
     e.preventDefault()
     e.stopPropagation()
-    navigateWithTransition(`/?category=${children}`)
+    navigateWithTransition(
+      issueSource ? `/issues?source=${issueSource}` : `/?category=${children}`
+    )
   }
   return (
     <StyledWrapper

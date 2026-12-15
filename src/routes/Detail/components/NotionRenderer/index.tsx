@@ -90,6 +90,7 @@ const NotionRenderer: FC<Props> = ({ recordMap }) => {
           nextLink: Link,
         }}
         mapPageUrl={mapPageUrl}
+        mapImageUrl={(url) => url}
       />
     </StyledWrapper>
   )

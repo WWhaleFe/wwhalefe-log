@@ -416,9 +416,9 @@ export function barHTML(index: BriefingIndex, state: BriefingState) {
         index.dates[s.key] || {},
         date
       )
-      return `<button role="tab" class="${src === s.key ? "on" : ""} ${
-        has ? "" : "none"
-      }" aria-selected="${src === s.key}" ${
+      return `<button role="tab" data-tab-key="${esc(s.key)}" class="${
+        src === s.key ? "on" : ""
+      } ${has ? "" : "none"}" aria-selected="${src === s.key}" ${
         target
           ? `data-act="go" data-src="${esc(s.key)}" data-date="${target}"`
           : "disabled"
