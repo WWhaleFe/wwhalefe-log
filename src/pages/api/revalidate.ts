@@ -1,5 +1,5 @@
 import { NextApiRequest, NextApiResponse } from "next"
-import { getPosts } from "../../apis"
+import { getAllPosts } from "../../apis"
 
 // for all path revalidate, https://<your-site.com>/api/revalidate?secret=<token>
 // for specific path revalidate, https://<your-site.com>/api/revalidate?secret=<token>&path=<path>
@@ -17,11 +17,15 @@ export default async function handler(
     if (path && typeof path === "string") {
       await res.revalidate(path)
     } else {
-      const posts = await getPosts()
+      const posts = await getAllPosts()
       const revalidateRequests = posts.map((row) =>
         res.revalidate(`/${row.slug}`)
       )
-      await Promise.all(revalidateRequests)
+      await Promise.all([
+        ...revalidateRequests,
+        res.revalidate("/"),
+        res.revalidate("/issues"),
+      ])
     }
 
     res.json({ revalidated: true })

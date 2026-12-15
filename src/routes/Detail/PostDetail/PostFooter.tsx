@@ -2,12 +2,14 @@ import styled from "@emotion/styled"
 import React from "react"
 import { navigateWithTransition } from "src/libs/utils/viewTransition"
 
-type Props = {}
+type Props = {
+  listPath?: string
+}
 
-const Footer: React.FC<Props> = () => {
+const Footer: React.FC<Props> = ({ listPath = "/" }) => {
   return (
     <StyledWrapper>
-      <a onClick={() => navigateWithTransition("/")}>← Back</a>
+      <a onClick={() => navigateWithTransition(listPath)}>← Back</a>
       <a onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
         ↑ Top
       </a>

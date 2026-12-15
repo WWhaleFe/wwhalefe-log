@@ -20,7 +20,7 @@ type RouteTransition = {
   restoreScrollOf?: string
 }
 
-const FEED_PATH = "/"
+const isFeedPath = (path: string) => path === "/" || path === "/issues"
 const POST_BOX = "post-box"
 const POST_THUMB = "post-thumb"
 const POST_PARTS = [
@@ -71,10 +71,15 @@ const getFeedCards = () =>
     document.querySelectorAll<HTMLElement>(".mid article[data-post-id]")
   )
 
-const findPostCard = (path: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(".mid a[href]"))
-    .find((link) => link.getAttribute("href") === path)
-    ?.querySelector<HTMLElement>("article")
+const findPostCard = (path: string) => {
+  const link = Array.from(
+    document.querySelectorAll<HTMLAnchorElement>(".mid a[href]")
+  ).find((link) => link.getAttribute("href") === path)
+  return (
+    link?.querySelector<HTMLElement>("article") ??
+    link?.closest<HTMLElement>("article[data-post-id]")
+  )
+}
 
 const findVisiblePostCard = (path: string) => {
   const card = findPostCard(path)
@@ -192,15 +197,15 @@ const transitionRoute = ({
   restoreScrollOf,
 }: RouteTransition) => {
   const fromPath = getPath(Router.asPath)
-  const wasOnFeed = Router.pathname === FEED_PATH
-  const staysOnFeed = wasOnFeed && targetPath === FEED_PATH
+  const wasOnFeed = isFeedPath(Router.pathname)
+  const staysOnFeed = wasOnFeed && fromPath === targetPath
 
   scrollPositions.set(Router.asPath, window.scrollY)
   runTransition(
     () => {
       nameTextList()
       if (wasOnFeed) nameFeedCards()
-      if (wasOnFeed && !staysOnFeed)
+      if (wasOnFeed && !isFeedPath(targetPath))
         nameAsPostBox(source ?? findPostCard(targetPath))
       if (!wasOnFeed) prepareLeavingPost()
     },
@@ -211,9 +216,10 @@ const transitionRoute = ({
       }
 
       nameTextList()
-      const isOnFeed = Router.pathname === FEED_PATH
+      const isOnFeed = isFeedPath(Router.pathname)
       if (isOnFeed) nameFeedCards()
-      if (isOnFeed && !staysOnFeed) nameAsPostBox(findVisiblePostCard(fromPath))
+      if (isOnFeed && !staysOnFeed && !isFeedPath(fromPath))
+        nameAsPostBox(findVisiblePostCard(fromPath))
       if (!isOnFeed) clampPostBox()
     }
   )
@@ -255,7 +261,9 @@ export const handleLinkClick = (e: MouseEvent<HTMLAnchorElement>) => {
   e.preventDefault()
   navigateWithTransition(
     href,
-    link.querySelector<HTMLElement>("article") ?? link
+    link.querySelector<HTMLElement>("article") ??
+      link.closest<HTMLElement>("article[data-post-id]") ??
+      link
   )
 }
 
@@ -267,7 +275,7 @@ export const handlePopState: PopStateHandler = ({ url, as, options }) => {
     return true
 
   const staysOnSamePost =
-    Router.pathname !== FEED_PATH && getPath(Router.asPath) === getPath(as)
+    !isFeedPath(Router.pathname) && getPath(Router.asPath) === getPath(as)
   if (staysOnSamePost || !canAnimateTransition()) return true
 
   transitionRoute({
@@ -313,6 +321,7 @@ export const animateFeedUpdate = (update: () => void) => {
 export const afterRouteRender = () => delay(RENDER_SETTLE_TIME)
 
 export const navigateMode = async (url: string) => {
+  scrollPositions.set(Router.asPath, window.scrollY)
   if (!canAnimateTransition()) return Router.push(url)
   await Promise.race([
     Router.prefetch(url).catch(() => {}),

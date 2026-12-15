@@ -1,4 +1,4 @@
-import { getPosts } from "../apis/notion-client/getPosts"
+import { getAllPosts } from "../apis/notion-client/getPosts"
 import { filterPosts } from "src/libs/utils/notion"
 import { CONFIG } from "site.config"
 import { getServerSideSitemap, ISitemapField } from "next-sitemap"
@@ -6,7 +6,7 @@ import { GetServerSideProps } from "next"
 
 export const getServerSideProps: GetServerSideProps = async (ctx) => {
   // 목록에 보이는 글만 싣는다. PublicOnDetail 은 링크로만 공유하는 글이라 뺀다
-  const posts = filterPosts(await getPosts(), {
+  const posts = filterPosts(await getAllPosts(), {
     acceptStatus: ["Public"],
     acceptType: ["Post", "Paper", "Page"],
   })
@@ -31,6 +31,12 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
     lastmod: new Date(posts.length ? latestLastmod : Date.now()).toISOString(),
     priority: 1.0,
     changefreq: "daily",
+  })
+
+  fields.push({
+    loc: `${CONFIG.link}/issues`,
+    changefreq: "daily",
+    priority: 0.8,
   })
 
   ctx.res.setHeader(

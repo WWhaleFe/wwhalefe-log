@@ -50,5 +50,9 @@ export const stripFileSignature = (url: string) => {
   return url
 }
 
+// Notion 에 올린 파일은 서명 주소가 1시간이면 끊기고 DB 도 비공개라 사이트가 대신 내보낸다
+export const getImageApiUrl = (kind: "page" | "block", item: any) =>
+  `/api/notion-image?${kind}=${item.id}&v=${Date.parse(item.last_edited_time)}`
+
 export const getFileUrl = (file: any): string | undefined =>
   file?.external?.url ?? file?.file?.url ?? file?.custom_emoji?.url

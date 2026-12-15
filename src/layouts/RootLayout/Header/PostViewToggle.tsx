@@ -1,3 +1,4 @@
+import { useRouter } from "next/router"
 import styled from "@emotion/styled"
 import { getCookie } from "cookies-next"
 import React, { useEffect, useId, useRef, useState } from "react"
@@ -29,6 +30,7 @@ const options = [
 ] as const
 
 export default function PostViewToggle() {
+  const issues = useRouter().pathname === "/issues"
   const [view, setView] = usePostView()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -46,8 +48,9 @@ export default function PostViewToggle() {
     if (restore) trigger.current?.focus()
   }
   useEffect(() => {
-    setView(parsePostView(getCookie(POST_VIEW_COOKIE)))
-  }, [setView])
+    const saved = getCookie(issues ? "issue-view" : POST_VIEW_COOKIE)
+    setView(parsePostView(saved, issues ? "small" : "large"))
+  }, [setView, issues])
   useEffect(() => {
     if (!open) return
     const measure = () => {

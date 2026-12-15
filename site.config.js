@@ -38,6 +38,7 @@ const CONFIG = {
   notionConfig: {
     pageId: process.env.NOTION_PAGE_ID,
     dataSourceId: "99d34b7a-9e74-82f0-8bb7-873673763975",
+    issuesDataSourceId: "43734b7a-9e74-81c4-9772-000b77564955",
   },
 
   // plugin configuration (optional)

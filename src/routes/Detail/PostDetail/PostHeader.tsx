@@ -43,7 +43,9 @@ const PostHeader: React.FC<Props> = ({ data }) => {
             {data.tags && (
               <div className="tags" data-post-part>
                 {data.tags.map((tag: string) => (
-                  <Tag key={tag}>{tag}</Tag>
+                  <Tag key={tag} issues={!!data.issue}>
+                    {tag}
+                  </Tag>
                 ))}
               </div>
             )}

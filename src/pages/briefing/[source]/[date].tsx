@@ -1,3 +1,9 @@
+import { countOpenIssues } from "src/routes/Issues/incidents"
+import { dehydrate } from "@tanstack/react-query"
+import { createPageQueryClient } from "src/libs/react-query"
+import { queryKey } from "src/constants/queryKey"
+import { getIssues } from "src/apis"
+import { filterPosts } from "src/libs/utils/notion"
 import { GetStaticPaths, GetStaticProps } from "next"
 import { CONFIG } from "site.config"
 import MetaConfig from "src/components/MetaConfig"
@@ -31,7 +37,9 @@ export const getStaticPaths: GetStaticPaths = async () => {
     fallback: "blocking",
   }
 }
-export const getStaticProps: GetStaticProps<BriefingPageProps> = async ({ params }) => {
+export const getStaticProps: GetStaticProps<BriefingPageProps> = async ({
+  params,
+}) => {
   const source = String(params?.source || "")
   const date = String(params?.date || "")
   const [index, doc] = await Promise.all([
@@ -46,8 +54,21 @@ export const getStaticProps: GetStaticProps<BriefingPageProps> = async ({ params
     doc.date !== date
   )
     return { notFound: true, revalidate: 600 }
+  const queryClient = createPageQueryClient()
+  try {
+    const issues = filterPosts(await getIssues())
+    queryClient.setQueryData(queryKey.openIssueCount(), countOpenIssues(issues))
+  } catch {
+    // 수집본은 이슈 DB 장애 중에도 읽을 수 있어야 한다
+  }
   return {
-    props: { index, doc, today: koreaToday(), dataURL: clientDataURL() },
+    props: {
+      index,
+      doc,
+      today: koreaToday(),
+      dataURL: clientDataURL(),
+      dehydratedState: dehydrate(queryClient),
+    },
     revalidate:
       date === latestDate(index, source) || date === koreaToday() ? 600 : 86400,
   }

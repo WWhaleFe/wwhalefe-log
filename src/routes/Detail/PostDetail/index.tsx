@@ -1,3 +1,4 @@
+import IssueDetail from "src/routes/Issues/IssueDetail"
 import React from "react"
 import PostHeader from "./PostHeader"
 import Footer from "./PostFooter"
@@ -29,20 +30,24 @@ const PostDetail: React.FC<Props> = () => {
               viewTransitionName: "post-chip",
             }}
           >
-            <Category readOnly={data.status?.[0] === "PublicOnDetail"}>
+            <Category
+              issueSource={data.issue?.source}
+              readOnly={!data.issue && data.status?.[0] === "PublicOnDetail"}
+            >
               {category}
             </Category>
           </div>
         )}
         {data.type[0] === "Post" && <PostHeader data={data} />}
+        {data.issue && <IssueDetail post={data} />}
         <div>
           <NotionRenderer recordMap={data.recordMap} />
         </div>
         {data.type[0] === "Post" && (
           <>
             <PostNavigation data={data} />
-            <Footer />
-            <CommentBox data={data} />
+            <Footer listPath={data.issue ? "/issues" : "/"} />
+            {!data.issue && <CommentBox data={data} />}
           </>
         )}
       </article>
