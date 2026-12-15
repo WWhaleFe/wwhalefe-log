@@ -88,11 +88,6 @@ const PostCard: React.FC<Props> = ({
       onClick={handleLinkClick}
     >
       <article data-post-id={data.id}>
-        {category && (
-          <div className="category">
-            <Category>{category}</Category>
-          </div>
-        )}
         {data.thumbnail && (
           <div className="thumbnail">
             <Image
@@ -109,6 +104,11 @@ const PostCard: React.FC<Props> = ({
           data-category={!!category}
           className="content"
         >
+          {category && (
+            <div className="category">
+              <Category>{category}</Category>
+            </div>
+          )}
           <header className="top">
             <h2>{data.title}</h2>
           </header>
@@ -167,13 +167,6 @@ const StyledWrapper = styled(Link)`
         transform: none;
       }
     }
-    > .category {
-      position: absolute;
-      top: 1.25rem;
-      left: 1.25rem;
-      z-index: 10;
-    }
-
     /* 썸네일은 판 안쪽에 한 겹 들어간 칸. 바깥 28 - 안쪽 여백 8 = 20 */
     > .thumbnail {
       position: relative;
@@ -186,11 +179,12 @@ const StyledWrapper = styled(Link)`
     > .content {
       padding: 1rem 0.75rem 0.75rem;
 
-      &[data-thumb="false"] {
-        padding-top: 3.25rem;
+      /* 썸네일이 작으면 라벨이 그림 속 제목을 가리므로 글 위에 둔다 */
+      > .category {
+        margin-bottom: 0.5rem;
       }
-      &[data-category="false"] {
-        padding-top: 1rem;
+      &[data-thumb="true"][data-category="true"] {
+        padding-top: 0.75rem;
       }
       > .top {
         display: flex;
@@ -254,19 +248,27 @@ const StyledWrapper = styled(Link)`
     }
   }
 
+  /* 썸네일이 큰 화면에서만 라벨을 그림 왼쪽 위에 얹는다 */
+  &[data-view="large"] article > .content {
+    @media (min-width: 768px) {
+      &[data-thumb="true"][data-category="true"] {
+        padding-top: 1rem;
+
+        > .category {
+          position: absolute;
+          top: 1.25rem;
+          left: 1.25rem;
+          z-index: 10;
+          margin-bottom: 0;
+        }
+      }
+    }
+  }
+
   &[data-view="small"] article {
     display: flex;
     margin-bottom: 0.75rem;
     border-radius: 1.5rem;
-
-    > .category {
-      top: 1rem;
-      left: 1rem;
-
-      @media (max-width: 767px) {
-        display: none;
-      }
-    }
 
     > .thumbnail {
       flex: 0 0 8.75rem;
@@ -282,11 +284,16 @@ const StyledWrapper = styled(Link)`
     > .content {
       flex: 1;
       min-width: 0;
-      padding: 0.5rem 0.75rem;
+      &,
+      &[data-thumb="true"][data-category="true"] {
+        padding: 0.5rem 0.75rem;
+      }
 
-      @media (min-width: 768px) {
-        &[data-thumb="false"][data-category="true"] {
-          padding-top: 2.75rem;
+      > .category {
+        margin-bottom: 0.375rem;
+
+        @media (max-width: 767px) {
+          display: none;
         }
       }
 
