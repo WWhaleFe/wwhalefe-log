@@ -18,6 +18,7 @@ const PostList: React.FC<Props> = ({ q }) => {
   const filter = readTagFilter(router.query)
   const includeKey = filter.include.join("\0")
   const excludeKey = filter.exclude.join("\0")
+  const filterMode = filter.mode
   const currentCategory = `${router.query.category || ``}` || DEFAULT_CATEGORY
   const currentOrder = `${router.query.order || ``}` || "desc"
 
@@ -25,6 +26,7 @@ const PostList: React.FC<Props> = ({ q }) => {
     const tagFilter = {
       include: includeKey ? includeKey.split("\0") : [],
       exclude: excludeKey ? excludeKey.split("\0") : [],
+      mode: filterMode,
     }
     setFilteredPosts(() => {
       let newFilteredPosts = data
@@ -35,7 +37,7 @@ const PostList: React.FC<Props> = ({ q }) => {
         return searchContent.toLowerCase().includes(q.toLowerCase())
       })
 
-      // 포함 태그는 하나라도 일치하면 통과하고 제외 태그는 모두 피해야 한다
+      // 포함 태그는 OR 면 하나라도, AND 면 모두 일치해야 하고 제외 태그는 모두 피해야 한다
       newFilteredPosts = newFilteredPosts.filter((post) =>
         matchTagFilter(post.tags, tagFilter)
       )
@@ -54,7 +56,15 @@ const PostList: React.FC<Props> = ({ q }) => {
 
       return newFilteredPosts
     })
-  }, [data, q, includeKey, excludeKey, currentCategory, currentOrder])
+  }, [
+    data,
+    q,
+    includeKey,
+    excludeKey,
+    filterMode,
+    currentCategory,
+    currentOrder,
+  ])
 
   return (
     <>

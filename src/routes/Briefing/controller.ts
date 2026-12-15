@@ -211,6 +211,32 @@ export function mountBriefing(
   }
   // 요약 칸 필터: "f:번호"(요약 칸) 또는 "s:번호"(분야). 여러 개를 고를 수 있다
   const tiles = new Set<string>()
+  const exTiles = new Set<string>()
+  // 블로그·이슈 태그와 같은 순서: 선택 안 함 → 포함 → 제외 → 해제. 우클릭(exclude)은 바로 제외
+  const cycle = (
+    on: Set<string>,
+    off: Set<string>,
+    v: string,
+    exclude: boolean
+  ) => {
+    const was = off.has(v) ? "off" : on.has(v) ? "on" : ""
+    on.delete(v)
+    off.delete(v)
+    if (was === "off") return
+    if (exclude || was === "on") off.add(v)
+    else on.add(v)
+  }
+  const paint = (b: HTMLElement, on: boolean, off: boolean) => {
+    b.setAttribute("aria-pressed", String(on))
+    b.classList.toggle("ex", off)
+    b.title = off
+      ? "제외 중 · 한 번 더 누르면 해제"
+      : on
+      ? "포함 중 · 한 번 더 누르면 제외"
+      : "누르면 포함 · 우클릭하면 제외"
+    const name = b.dataset.name || (b.dataset.name = b.textContent || "")
+    b.setAttribute("aria-label", name + (off ? ", 제외" : on ? ", 포함" : ""))
+  }
   const tileOKFor = (item: HTMLElement, t: string) => {
     const [kind, v] = t.split(":")
     if (kind === "s") return item.closest<HTMLElement>(".sec")?.dataset.i === v
@@ -218,13 +244,19 @@ export function mountBriefing(
   }
   function paintTile() {
     all('[data-act="tile"]').forEach((b) =>
-      b.setAttribute("aria-pressed", String(tiles.has(b.dataset.tile || "")))
+      paint(
+        b,
+        tiles.has(b.dataset.tile || ""),
+        exTiles.has(b.dataset.tile || "")
+      )
     )
     all(".tiles").forEach((t) => t.classList.toggle("has-on", !!tiles.size))
-    root.classList.toggle("tile-on", !!tiles.size || !!kws.size)
+    root.classList.toggle("tile-on", picked())
   }
   // 칸과 키워드는 한 묶음의 조건이다. AND 면 고른 조건을 모두, OR 면 하나라도 만족하는 소식만 남긴다
   const kws = new Set<string>()
+  const exKws = new Set<string>()
+  const picked = () => !!(tiles.size || kws.size || exTiles.size || exKws.size)
   let kwMode: "and" | "or" = "or"
   const condOK = (
     item: HTMLElement,
@@ -232,6 +264,12 @@ export function mountBriefing(
     ts: Set<string>,
     ks: Set<string>
   ) => {
+    // 제외는 AND/OR 와 상관없이 모두 적용한다
+    if (
+      Array.from(exTiles).some((t) => tileOKFor(item, t)) ||
+      Array.from(exKws).some((k) => text.includes(k.toLowerCase()))
+    )
+      return false
     if (!ts.size && !ks.size) return true
     const hits = [
       ...Array.from(ts).map((t) => tileOKFor(item, t)),
@@ -241,7 +279,7 @@ export function mountBriefing(
   }
   function paintKw() {
     all('[data-act="keyword"]').forEach((b) =>
-      b.setAttribute("aria-pressed", String(kws.has(b.dataset.k || "")))
+      paint(b, kws.has(b.dataset.k || ""), exKws.has(b.dataset.k || ""))
     )
     all('[data-act="kw-mode"]').forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.mode === kwMode))
@@ -251,31 +289,52 @@ export function mountBriefing(
     root.querySelector<HTMLElement>(`.tiles [data-tile="${t}"] .k`)
       ?.textContent || ""
   // 칸을 고르면 검색어를 비우고, 검색어를 넣으면 칸 필터를 푼다(키워드는 그대로 둔다)
-  function setTile(next: string, scroll = true) {
-    if (tiles.has(next)) tiles.delete(next)
-    else tiles.add(next)
+  function setTile(next: string, exclude = false) {
+    cycle(tiles, exTiles, next, exclude)
     paintTile()
-    filter(tiles.size ? "" : state.q)
+    filter(tiles.size || exTiles.size ? "" : state.q)
     // 본문이 머리 아래로 지나가 있었다면 걸러진 목록의 첫머리로 올린다
-    if (scroll && window.scrollY > collapseAt())
+    if (window.scrollY > collapseAt())
       window.scrollTo({ top: collapseAt(), behavior: behavior() })
   }
+  function setKw(k: string, exclude = false) {
+    cycle(kws, exKws, k, exclude)
+    paintTile()
+    paintKw()
+    filter(state.q)
+    if (window.scrollY > collapseAt())
+      window.scrollTo({ top: collapseAt(), behavior: behavior() })
+  }
+  function excludeByMenu(event: MouseEvent) {
+    const b = (event.target as Element).closest<HTMLButtonElement>(
+      '[data-act="tile"], [data-act="keyword"]'
+    )
+    if (!b || !root.contains(b)) return
+    event.preventDefault()
+    if (b.disabled) return
+    if (b.dataset.act === "tile") setTile(b.dataset.tile || "", true)
+    else setKw(b.dataset.k || "", true)
+  }
   function clearTiles() {
-    if (!tiles.size) return
+    if (!tiles.size && !exTiles.size) return
     tiles.clear()
+    exTiles.clear()
     paintTile()
     filter(state.q)
   }
   function search(q: string) {
-    if (q.trim() && tiles.size) {
+    if (q.trim() && (tiles.size || exTiles.size)) {
       tiles.clear()
+      exTiles.clear()
       paintTile()
     }
     filter(q)
   }
   function clearAll() {
     tiles.clear()
+    exTiles.clear()
     kws.clear()
+    exKws.clear()
     paintTile()
     paintKw()
     filter("")
@@ -317,7 +376,7 @@ export function mountBriefing(
     })
     let total = 0
     clearMarks()
-    const filtered = !!tiles.size || !!kws.size
+    const filtered = picked()
     const texts = new Map<HTMLElement, string>()
     all(".item").forEach((item) =>
       texts.set(item, (item.textContent || "").toLowerCase())
@@ -361,13 +420,13 @@ export function mountBriefing(
     }
     all('[data-act="keyword"]').forEach((b) => {
       const k = b.dataset.k || ""
-      if (kws.has(k)) return setDead(b, false)
+      if (kws.has(k) || exKws.has(k)) return setDead(b, false)
       setDead(b, count(tiles, new Set(kws).add(k), true) === 0)
     })
     // 칸을 고르면 검색어는 비워지므로 검색어는 따지지 않는다
     all('[data-act="tile"]').forEach((b) => {
       const t = b.dataset.tile || ""
-      if (tiles.has(t)) return setDead(b, false)
+      if (tiles.has(t) || exTiles.has(t)) return setDead(b, false)
       setDead(b, count(new Set(tiles).add(t), kws, false) === 0)
     })
     // 걸린 소식이 하나도 없으면 빈 화면 대신 이유와 해제 단추를 보인다
@@ -384,7 +443,7 @@ export function mountBriefing(
         ...Array.from(kws).map((k) => `‘${esc(k)}’`),
       ]
       const what =
-        filtered && term
+        (filtered && term) || exTiles.size || exKws.size
           ? "고른 조건에 맞는"
           : names.length === 1
           ? `${names[0]}에 해당하는`
@@ -931,10 +990,9 @@ export function mountBriefing(
           hits.push(
             `<button type="button" class="ritem" data-act="range-go" data-date="${
               dates[i]
-            }" data-k="${esc(cardKey(c))}"><span class="rk">${escH(c.kind || sec.name)}</span><b>${markText(
-              title,
-              q
-            )}</b>${
+            }" data-k="${esc(cardKey(c))}"><span class="rk">${escH(
+              c.kind || sec.name
+            )}</span><b>${markText(title, q)}</b>${
               rest
                 ? `<span class="rs">${markText(snippet(rest, q), q)}</span>`
                 : ""
@@ -1046,14 +1104,7 @@ export function mountBriefing(
     } else if (act === "tile") setTile(el.dataset.tile || "")
     else if (act === "keyword") {
       const k = el.dataset.k || ""
-      if (kws.has(k)) kws.delete(k)
-      else kws.add(k)
-      paintTile()
-      paintKw()
-      filter(state.q)
-      // 본문이 머리 아래로 지나가 있었다면 걸러진 목록의 첫머리로 올린다
-      if (window.scrollY > collapseAt())
-        window.scrollTo({ top: collapseAt(), behavior: behavior() })
+      setKw(k)
     } else if (act === "kw-mode") {
       // 다른 토글처럼 어느 쪽을 눌러도 반대쪽으로 바뀐다
       kwMode = kwMode === "and" ? "or" : "and"
@@ -1080,7 +1131,8 @@ export function mountBriefing(
       one("#rRes").innerHTML = ""
       drawRange()
     } else if (act === "range-run") void runRange()
-    else if (act === "range-go") rangeGo(el.dataset.date || "", el.dataset.k || "")
+    else if (act === "range-go")
+      rangeGo(el.dataset.date || "", el.dataset.k || "")
     else if (act === "top") window.scrollTo({ top: 0, behavior: behavior() })
     else if (act === "month-shift") {
       const d = new Date(
@@ -1230,6 +1282,7 @@ export function mountBriefing(
   root.addEventListener("pointerover", warm, { passive: true })
   root.addEventListener("pointerdown", warm, { passive: true })
   root.addEventListener("click", handle)
+  root.addEventListener("contextmenu", excludeByMenu)
   root.addEventListener("input", handle)
   root.addEventListener("change", handle)
   root.addEventListener("keydown", keydown)
@@ -1254,6 +1307,7 @@ export function mountBriefing(
     root.removeEventListener("pointerover", warm)
     root.removeEventListener("pointerdown", warm)
     root.removeEventListener("click", handle)
+    root.removeEventListener("contextmenu", excludeByMenu)
     root.removeEventListener("input", handle)
     root.removeEventListener("change", handle)
     root.removeEventListener("keydown", keydown)

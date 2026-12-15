@@ -1,6 +1,7 @@
 import styled from "@emotion/styled"
 import { useRouter } from "next/router"
 import React from "react"
+import FilterMode from "src/components/FilterMode"
 import SectionTitle from "src/components/SectionTitle"
 import Tooltip from "src/components/Tooltip"
 import { ALL_TAG } from "src/constants"
@@ -28,7 +29,11 @@ const TagList: React.FC<Props> = () => {
     }
 
     navigateWithTransition({
-      query: tagFilterQuery(router.query, { include: [], exclude: [] }),
+      query: tagFilterQuery(router.query, {
+        ...filter,
+        include: [],
+        exclude: [],
+      }),
     })
   }
 
@@ -48,9 +53,19 @@ const TagList: React.FC<Props> = () => {
 
   return (
     <StyledWrapper>
-      <SectionTitle className="top" count={tagNames.length}>
-        Tags
-      </SectionTitle>
+      <div className="top">
+        <SectionTitle count={tagNames.length}>Tags</SectionTitle>
+        {router.pathname === "/" && (
+          <FilterMode
+            mode={filter.mode}
+            onChange={(mode) =>
+              navigateWithTransition({
+                query: tagFilterQuery(router.query, { ...filter, mode }),
+              })
+            }
+          />
+        )}
+      </div>
       <div className="list">
         <Tooltip
           hoverOnly
@@ -126,11 +141,15 @@ const StyledWrapper = styled.div`
   display: flex;
   flex-direction: column;
   .top {
-    display: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     order: -2;
+    min-height: 34px;
+    margin-bottom: 0.5rem;
 
-    @media (min-width: 1024px) {
-      display: flex;
+    > :first-of-type {
+      margin-bottom: 0;
     }
   }
 
