@@ -118,10 +118,8 @@ const StyledWrapper = styled.div`
       .tags {
         view-transition-name: post-tags;
         display: flex;
-        overflow-x: auto;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         gap: 0.5rem;
-        max-width: 100%;
       }
     }
     .thumbnail {
