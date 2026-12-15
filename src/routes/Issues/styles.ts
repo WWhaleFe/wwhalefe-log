@@ -203,7 +203,7 @@ export const Wrapper = styled.div`
   .briefing-links a:hover {
     ${({ theme }) => theme.surfaces.hover}
   }
-  .state-list button[aria-pressed="true"] {
+  .state-list button[data-state="include"] {
     ${({ theme }) => theme.surfaces.claySoft} color: ${({ theme }) =>
       theme.colors.gray12};
     font-weight: 600;
@@ -225,9 +225,22 @@ export const Wrapper = styled.div`
     overflow-wrap: anywhere;
     ${({ theme }) => theme.surfaces.claySoft}
   }
-  .chips button[aria-pressed="true"] {
+  .chips button[data-state="include"] {
     ${({ theme }) => theme.surfaces.activePill} .mono {
       color: inherit;
+    }
+  }
+  .state-list button[data-state="exclude"],
+  .chips button[data-state="exclude"] {
+    color: ${({ theme }) => theme.colors.gray11};
+    border: 1px dashed ${({ theme }) => theme.colors.gray8};
+    .name {
+      text-decoration: line-through;
+    }
+    .name::before {
+      content: "−";
+      display: inline-block;
+      margin-right: 4px;
     }
   }
   .mid {

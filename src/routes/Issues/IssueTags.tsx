@@ -8,6 +8,7 @@ export type IssueTagControls = {
   incidents: Incident[]
   filters: IssueFilters
   onToggle: (tag: string) => void
+  onExclude: (tag: string) => void
 }
 
 export default function IssueTags({
@@ -33,6 +34,11 @@ export default function IssueTags({
           onClick={(event) => {
             event.stopPropagation()
             controls.onToggle(tag)
+          }}
+          title="누르면 이 태그로 거르기, 우클릭하면 제외"
+          onContextMenu={(event) => {
+            event.preventDefault()
+            controls.onExclude(tag)
           }}
         >
           {tag}

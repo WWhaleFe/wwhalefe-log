@@ -784,6 +784,31 @@ export const StyledRoot = styled.div`
     outline-offset: 2px;
   }
   /* 더하면 0건이 되는 키워드·칸 */
+  /* 제외한 키워드·칸: 블로그 태그의 제외와 같은 점선·취소선 */
+  .kws .kw.ex,
+  .mkw .kw.ex,
+  button.tile.ex,
+  .mini button.ex {
+    color: var(--t11);
+    border: 1px dashed var(--t10);
+    text-decoration: line-through;
+    box-shadow: none;
+  }
+  .mini button.ex {
+    margin: 0;
+  }
+  .kw.ex::before,
+  .mini button.ex::before {
+    content: "−";
+    display: inline-block;
+    margin-right: 0.25rem;
+  }
+  button.tile.ex .k {
+    text-decoration: line-through;
+  }
+  .tiles.has-on .tile.ex {
+    opacity: 1;
+  }
   .kw.dead,
   button.tile.dead,
   .mini button.dead {

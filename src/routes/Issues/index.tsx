@@ -24,10 +24,12 @@ import { ISSUE_COLORS } from "./colors"
 import {
   IssueFilters,
   matchesFilters,
+  nextFilter,
   readFilters,
   toggleValue,
 } from "./filters"
-import FilterControls, { FilterMode } from "./FilterControls"
+import FilterMode from "src/components/FilterMode"
+import FilterControls from "./FilterControls"
 import IssueCalendar from "./IssueCalendar"
 import RangeDialog from "./RangeDialog"
 import ViewSettings, { useIssuePreferences } from "./ViewSettings"
@@ -111,6 +113,7 @@ export default function Issues() {
       source: next.source,
       state: next.states.join(","),
       tag: next.tags.join(","),
+      exclude: next.excludes.join(","),
       mode: next.mode === "and" ? "and" : "",
       day: next.day,
       from: next.from,
@@ -131,6 +134,7 @@ export default function Issues() {
   const active = !!(
     filters.states.length ||
     filters.tags.length ||
+    filters.excludes.length ||
     filters.day ||
     filters.from ||
     filters.to ||
@@ -139,7 +143,15 @@ export default function Issues() {
   )
   const clear = () => {
     setSearch("")
-    update({ states: [], tags: [], mode: "or", day: "", from: "", to: "" })
+    update({
+      states: [],
+      tags: [],
+      excludes: [],
+      mode: "or",
+      day: "",
+      from: "",
+      to: "",
+    })
   }
   const top = () =>
     window.scrollTo({
@@ -152,6 +164,9 @@ export default function Issues() {
     ...new Set([
       ...incidents.flatMap((incident) => incident.products),
       ...filters.tags,
+      ...filters.excludes.filter(
+        (value) => !ISSUE_STATES.some((state) => state === value)
+      ),
     ]),
   ]
     .filter((tag) => !EXCLUDED_TAGS.has(tag) && !ISSUE_TYPE_TAGS.includes(tag))
@@ -165,6 +180,8 @@ export default function Issues() {
     incidents,
     filters,
     onToggle: (tag: string) => update({ tags: toggleValue(filters.tags, tag) }),
+    onExclude: (tag: string) =>
+      update(nextFilter(filters, "tags", tag, "exclude")),
   }
   const sourceItems = useMemo(
     () =>

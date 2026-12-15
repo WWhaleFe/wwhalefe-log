@@ -4,6 +4,8 @@ export type IssueFilters = {
   source: string
   states: string[]
   tags: string[]
+  // 진행 상태·유형·제품 가운데 빼고 볼 값. AND/OR 와 상관없이 모두 적용한다
+  excludes: string[]
   mode: "and" | "or"
   day: string
   from: string
@@ -36,6 +38,7 @@ export const readFilters = (
       ),
     ],
     tags: [...new Set(read("tag").split(",").filter(Boolean))],
+    excludes: [...new Set(read("exclude").split(",").filter(Boolean))],
     mode: read("mode") === "and" ? "and" : "or",
     day,
     from: day ? "" : from,
@@ -84,6 +87,12 @@ export function matchesFilters(
   filters: IssueFilters
 ): boolean {
   if (!matchesBase(incident, filters)) return false
+  if (
+    filters.excludes.some(
+      (value) => incident.state === value || hasProduct(incident, value)
+    )
+  )
+    return false
   const conditions = [
     ...filters.states.map((state) => incident.state === state),
     ...filters.tags.map((tag) => hasProduct(incident, tag)),
@@ -100,15 +109,37 @@ export const toggleValue = (values: string[], value: string) =>
     ? values.filter((item) => item !== value)
     : [...values, value]
 
+export type FilterKind = "states" | "tags"
+
+// 선택 안 함 → 포함 → 제외 → 해제. exclude 는 바로 제외(이미 제외면 해제)
+export const nextFilter = (
+  filters: IssueFilters,
+  kind: FilterKind,
+  value: string,
+  action: "cycle" | "exclude"
+): Partial<IssueFilters> => {
+  const selected = filters[kind].filter((item) => item !== value)
+  const excludes = filters.excludes.filter((item) => item !== value)
+  if (filters.excludes.includes(value)) return { [kind]: selected, excludes }
+  if (action === "exclude" || filters[kind].includes(value))
+    return { [kind]: selected, excludes: [...excludes, value] }
+  return { [kind]: [...selected, value], excludes }
+}
+
 // 숫자는 바깥 조건만 반영하고, 비활성 여부는 선택을 더한 뒤의 실제 결과로 판단한다.
 export function filterOption(
   incidents: Incident[],
   filters: IssueFilters,
-  kind: "states" | "tags",
+  kind: FilterKind,
   value: string
 ) {
+  const excluded = filters.excludes.includes(value)
   const selected = filters[kind].includes(value)
   return {
+    state: (excluded ? "exclude" : selected ? "include" : "none") as
+      | "exclude"
+      | "include"
+      | "none",
     count: incidents.filter(
       (incident) =>
         matchesBase(incident, filters) &&
@@ -118,6 +149,7 @@ export function filterOption(
     ).length,
     disabled:
       !selected &&
+      !excluded &&
       !incidents.some((incident) =>
         matchesFilters(incident, {
           ...filters,
