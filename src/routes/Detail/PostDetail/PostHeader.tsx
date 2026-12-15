@@ -132,7 +132,8 @@ const StyledWrapper = styled.div`
       border-radius: 1.5rem;
       width: 100%;
       background-color: ${({ theme }) => theme.colors.gray4};
-      padding-bottom: 66%;
+      /* 썸네일(1200x630) 글자가 잘리지 않게 같은 비율로 보인다 */
+      padding-bottom: 52.5%;
 
       @media (min-width: 1024px) {
         padding-bottom: 50%;

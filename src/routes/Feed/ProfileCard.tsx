@@ -29,7 +29,7 @@ const ProfileCard: React.FC<Props> = ({ compact = false }) => {
   return (
     <StyledWrapper>
       <SectionTitle>Profile</SectionTitle>
-      <div className="content">
+      <div className="content" data-box>
         <div className="top">
           <Image src={CONFIG.profile.image} fill alt="" />
         </div>
@@ -74,7 +74,7 @@ const StyledCompact = styled.div`
     overflow: hidden;
     font-size: 1rem;
     line-height: 1.375rem;
-        font-weight: 600;
+    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

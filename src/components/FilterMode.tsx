@@ -3,8 +3,8 @@ import SlidingTabs from "./SlidingTabs"
 export type FilterModeValue = "and" | "or"
 
 const modes = [
-  { key: "or", label: "OR" },
   { key: "and", label: "AND" },
+  { key: "or", label: "OR" },
 ]
 type Props = {
   mode: FilterModeValue
@@ -15,6 +15,7 @@ type Props = {
 export default function FilterMode({ mode, onChange }: Props) {
   return (
     <SlidingTabs
+      small
       className="filter-mode"
       items={modes}
       value={mode}

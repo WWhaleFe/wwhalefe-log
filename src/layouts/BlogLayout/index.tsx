@@ -27,6 +27,8 @@ type Props = {
   showMobilePostLists?: boolean
   compactProfile?: boolean
   belowProfile?: ReactNode
+  // 이슈·브리핑의 출처 줄 자리에 놓는 분류 줄
+  bar?: ReactNode
   search?: {
     value: string
     onChange: ChangeEventHandler<HTMLInputElement>
@@ -38,6 +40,7 @@ const SideSection: React.FC<{ name: string; children: ReactNode }> = ({
   children,
 }) => (
   <div
+    className="side"
     style={
       {
         viewTransitionName: `side-${name}`,
@@ -54,6 +57,7 @@ const BlogLayout: React.FC<Props> = ({
   showMobilePostLists = false,
   compactProfile = false,
   belowProfile,
+  bar,
   search,
 }) => {
   const posts = usePostsQuery()
@@ -76,68 +80,88 @@ const BlogLayout: React.FC<Props> = ({
   const allPosts = <AllPostsList />
 
   return (
-    <StyledWrapper>
-      <aside
-        className="lt"
-        css={{
-          height: `calc(100vh - ${SIDEBAR_TOP + 10}px)`,
-        }}
-      >
-        <SideSection name="recent">{recentPosts}</SideSection>
-        <SideSection name="tags">
-          <TagList />
-        </SideSection>
-        <SideSection name="all-posts">{allPosts}</SideSection>
-      </aside>
-      <div className="mid" data-main-col>
-        {children}
-        {showMobilePostLists && (
-          <div className="mobile-lists">
-            {recentPosts}
-            {allPosts}
-          </div>
-        )}
-      </div>
-      <aside
-        className="rt"
-        css={{
-          height: `calc(100vh - ${SIDEBAR_TOP + 10}px)`,
-        }}
-      >
-        <ProfileCard compact={compactProfile} />
-        <SideSection name="below-profile">{belowProfile}</SideSection>
-        <SideSection name="service">
-          <ServiceCard />
-        </SideSection>
-        <SideSection name="contact">
-          <ContactCard />
-        </SideSection>
-        <SideSection name="search">
-          <form className="search" onSubmit={handleSearchSubmit}>
-            <SearchInput
-              hint={search ? undefined : "Enter"}
-              value={search?.value ?? keyword}
-              onChange={search?.onChange ?? ((e) => setKeyword(e.target.value))}
-            />
-          </form>
-        </SideSection>
-        <SideSection name="footer">
+    <>
+      {bar && <StyledBar>{bar}</StyledBar>}
+      <StyledWrapper data-bar={!!bar}>
+        <aside
+          className="lt"
+          css={{
+            height: `calc(100vh - ${SIDEBAR_TOP + 10}px)`,
+          }}
+        >
+          <SideSection name="tags">
+            <form className="search" onSubmit={handleSearchSubmit}>
+              <SearchInput
+                hint={search ? undefined : "Enter"}
+                value={search?.value ?? keyword}
+                onChange={
+                  search?.onChange ?? ((e) => setKeyword(e.target.value))
+                }
+              />
+            </form>
+            <TagList />
+          </SideSection>
+          <SideSection name="recent">{recentPosts}</SideSection>
+          <SideSection name="all-posts">{allPosts}</SideSection>
+        </aside>
+        <div className="mid" data-main-col>
+          {children}
+          {showMobilePostLists && (
+            <div className="mobile-lists">
+              {recentPosts}
+              {allPosts}
+            </div>
+          )}
+        </div>
+        <aside
+          className="rt"
+          css={{
+            height: `calc(100vh - ${SIDEBAR_TOP + 10}px)`,
+          }}
+        >
+          {compactProfile ? (
+            <ProfileCard compact />
+          ) : (
+            <SideSection name="profile">
+              <ProfileCard />
+            </SideSection>
+          )}
+          {belowProfile && (
+            <SideSection name="below-profile">{belowProfile}</SideSection>
+          )}
+          <SideSection name="service">
+            <ServiceCard />
+          </SideSection>
+          <SideSection name="contact">
+            <ContactCard />
+          </SideSection>
           <div className="footer">
             <Footer />
           </div>
-        </SideSection>
-      </aside>
-    </StyledWrapper>
+        </aside>
+      </StyledWrapper>
+    </>
   )
 }
 
 export default BlogLayout
+
+const StyledBar = styled.div`
+  padding-top: 0.5rem;
+`
 
 const StyledWrapper = styled.div`
   padding: 0.5rem 0;
 
   @media (min-width: 768px) {
     padding: 2rem 0;
+  }
+  &[data-bar="true"] {
+    padding: 0.75rem 0 2rem;
+
+    @media (min-width: 1024px) {
+      padding-top: 1rem;
+    }
   }
 
   @media (min-width: 1024px) {
@@ -155,8 +179,8 @@ const StyledWrapper = styled.div`
     display: none;
     overflow: scroll;
     position: sticky;
-    padding: 0.25rem 1.25rem 2rem;
-    margin: 0 -1.25rem;
+    padding: 0 1rem 2rem;
+    margin: 0 -1rem;
     top: ${SIDEBAR_TOP}px;
 
     scrollbar-width: none;
@@ -181,6 +205,11 @@ const StyledWrapper = styled.div`
   > .mid {
     min-width: 0;
 
+    > .search {
+      margin-bottom: 0.75rem;
+    }
+
+    > .search,
     > .tags {
       display: block;
 
@@ -205,8 +234,36 @@ const StyledWrapper = styled.div`
     }
   }
 
-  > .rt .search {
-    padding-top: 0;
+  /* 이슈·브리핑의 판처럼 제목을 판 안에 넣고, 안쪽 상자의 겉모양은 지운다 */
+  .side {
+    margin-bottom: 0.75rem;
+    padding: 0.75rem;
+    border-radius: 1.5rem;
+    ${({ theme }) => theme.surfaces.clay}
+
+    > *,
+    [data-box] {
+      margin-bottom: 0;
+    }
+    [data-box] {
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .search {
+      margin-bottom: 0.75rem;
+    }
+    .section-title {
+      margin: 0.125rem 0.25rem 0.625rem;
+    }
+    .top .section-title {
+      margin: 0;
+    }
+    .section-title .label {
+      font-size: 0.8125rem;
+      color: ${({ theme }) => theme.colors.gray10};
+    }
   }
 
   > .rt .footer {

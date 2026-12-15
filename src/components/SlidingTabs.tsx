@@ -10,6 +10,8 @@ type Props = {
   label: string
   disabled?: boolean
   navigation?: boolean
+  // 필터 옆 토글처럼 작은 크기(높이 32px, 글자 12px)
+  small?: boolean
   className?: string
 }
 
@@ -20,6 +22,7 @@ export default function SlidingTabs({
   label,
   disabled,
   navigation,
+  small,
   className,
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
@@ -98,6 +101,7 @@ export default function SlidingTabs({
       aria-label={label}
       aria-busy={disabled}
       data-measured={rects.length > 0}
+      data-small={small}
     >
       <span className="ind" ref={layer} aria-hidden="true">
         {items.map((item, index) => (
@@ -169,6 +173,16 @@ const Wrapper = styled.div`
   .ind > span {
     position: absolute;
     padding: 0;
+  }
+  &[data-small="true"] {
+    > button,
+    .ind > span {
+      height: 24px;
+      font-size: 12px;
+    }
+    > button {
+      padding: 0 10px;
+    }
   }
   .count {
     padding: 0 6px;

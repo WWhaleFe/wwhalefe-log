@@ -50,7 +50,7 @@ const StyledWrapper = styled.div`
   line-height: 1.25rem;
   ${({ theme }) => theme.surfaces.well}
   a {
-    padding: 0.25rem 0.75rem;
+    padding: 0.0625rem 0.75rem;
     border: 1px solid transparent;
     border-radius: 9999px;
     cursor: pointer;

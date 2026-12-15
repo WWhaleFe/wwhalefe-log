@@ -2,7 +2,7 @@ import { useRouter } from "next/router"
 import { useEffect, useState } from "react"
 
 import SearchInput from "./SearchInput"
-import { FeedHeader } from "./FeedHeader"
+import CategoryBar from "./CategoryBar"
 import Footer from "./Footer"
 import TagList from "./TagList"
 import MobileProfileCard from "./MobileProfileCard"
@@ -23,14 +23,18 @@ const Feed: React.FC<Props> = () => {
   }, [router.query.q])
 
   return (
-    <BlogLayout search={{ value: q, onChange: (e) => setQ(e.target.value) }}>
+    <BlogLayout
+      bar={<CategoryBar />}
+      search={{ value: q, onChange: (e) => setQ(e.target.value) }}
+    >
+      <div className="search">
+        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
       <MobileProfileCard />
       <PinnedPosts q={q} />
-      <SearchInput value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="tags">
         <TagList />
       </div>
-      <FeedHeader />
       <PostList q={q} />
       <div className="mobile-lists">
         <AllPostsList />

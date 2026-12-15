@@ -17,6 +17,7 @@ export default function FilterControls({
   products,
   types,
   compact = false,
+  actions,
 }: {
   incidents: Incident[]
   filters: IssueFilters
@@ -24,6 +25,7 @@ export default function FilterControls({
   products: string[]
   types: string[]
   compact?: boolean
+  actions: ReactNode
 }) {
   const theme = useTheme()
   const option = (kind: FilterKind, value: string, mark?: ReactNode) => {
@@ -56,7 +58,11 @@ export default function FilterControls({
   }
   return (
     <div className={`filter-controls${compact ? " compact-filters" : ""}`}>
-      <div className="panel states">
+      <div className="filter-head">
+        <span>필터</span>
+        {actions}
+      </div>
+      <div className="filter-group states">
         <h3>진행 상태</h3>
         <div className="state-list">
           {ISSUE_STATES.map((value) =>
@@ -73,7 +79,10 @@ export default function FilterControls({
         { label: "제품", className: "products", values: products },
       ].map(({ label, className, values }) =>
         values.length ? (
-          <div className={`panel tag-group ${className}`} key={className}>
+          <div
+            className={`filter-group tag-group ${className}`}
+            key={className}
+          >
             <h3>{label}</h3>
             <div className="chips">
               {values.map((value) => option("tags", value))}

@@ -18,7 +18,6 @@ export default function IssueCalendar({
   onDay,
   range,
   rangeLimit,
-  onRange,
 }: {
   incidents: Incident[]
   month: string
@@ -28,7 +27,6 @@ export default function IssueCalendar({
   onDay: (day: string) => void
   range?: { start: string; end: string }
   rangeLimit?: string[] | null
-  onRange?: () => void
 }) {
   const theme = useTheme()
   const [year, number] = month.split("-").map(Number)
@@ -50,6 +48,7 @@ export default function IssueCalendar({
   }
   return (
     <div className="issue-calendar">
+      {!range && <h3>날짜 고르기</h3>}
       <div className="calendar-heading">
         {onMonth ? (
           <>
@@ -103,7 +102,12 @@ export default function IssueCalendar({
       </div>
       <div className="calendar">
         {WD.map((label) => (
-          <span key={label}>{label}</span>
+          <span
+            key={label}
+            className={label === "일" ? "weekday sunday" : "weekday"}
+          >
+            {label}
+          </span>
         ))}
         {Array.from(
           { length: new Date(year, number - 1, 1).getDay() },
@@ -136,7 +140,9 @@ export default function IssueCalendar({
                 type="button"
                 disabled={disabled}
                 aria-pressed={selected}
-                className={date === today ? "today" : ""}
+                className={`${date === today ? "today" : ""} ${
+                  events.length ? "has-issues" : ""
+                }`}
                 aria-label={`${date}, 이슈 ${events.length}건${
                   date === today ? ", 오늘" : ""
                 }`}
@@ -156,25 +162,20 @@ export default function IssueCalendar({
           }
         )}
       </div>
-      {onMonth && (
-        <button
-          className="today-button"
-          type="button"
-          onClick={() => today && onMonth(today.slice(0, 7))}
-          disabled={!today}
-        >
-          오늘
-        </button>
-      )}
       {!range && (
-        <p className="note">
-          점이 있는 날에 발생하거나 해결된 이슈가 있습니다.
-        </p>
-      )}
-      {onRange && (
-        <button className="range-button" type="button" onClick={onRange}>
-          기간으로 찾기
-        </button>
+        <div className="calendar-note">
+          <p>점이 있는 날에 이슈가 있습니다</p>
+          {onMonth && (
+            <button
+              className="today-button"
+              type="button"
+              onClick={() => today && onMonth(today.slice(0, 7))}
+              disabled={!today}
+            >
+              오늘
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

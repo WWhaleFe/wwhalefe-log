@@ -1,7 +1,6 @@
 import styled from "@emotion/styled"
 import React, { InputHTMLAttributes } from "react"
 import { FiSearch } from "react-icons/fi"
-import SectionTitle from "src/components/SectionTitle"
 
 interface Props extends InputHTMLAttributes<HTMLInputElement> {
   // Enter 로 검색 결과로 넘어가는 곳에서만 키캡을 보여 준다
@@ -11,10 +10,14 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
 const SearchInput: React.FC<Props> = ({ hint, ...props }) => {
   return (
     <StyledWrapper>
-      <SectionTitle>Search</SectionTitle>
       <label className="mid">
         <FiSearch className="icon" aria-hidden />
-        <input type="text" placeholder="Search posts" {...props} />
+        <input
+          type="text"
+          placeholder="제목·요약·태그 찾기"
+          aria-label="글 검색"
+          {...props}
+        />
         {hint && <kbd className="key">{hint}</kbd>}
       </label>
     </StyledWrapper>
@@ -24,16 +27,12 @@ const SearchInput: React.FC<Props> = ({ hint, ...props }) => {
 export default SearchInput
 
 const StyledWrapper = styled.div`
-  margin-bottom: 1.5rem;
-
-  @media (min-width: 768px) {
-    margin-bottom: 2rem;
-  }
   > .mid {
     display: flex;
-    height: 2.75rem;
-    padding: 0 0.375rem 0 1rem;
-    gap: 0.625rem;
+    box-sizing: border-box;
+    height: 2.625rem;
+    padding: 0 0.375rem 0 0.875rem;
+    gap: 0.5rem;
     align-items: center;
     border-radius: 9999px;
     cursor: text;
@@ -51,7 +50,7 @@ const StyledWrapper = styled.div`
       flex: 1;
       min-width: 0;
       height: 100%;
-      font-size: 0.875rem;
+      font-size: 0.9375rem;
       color: ${({ theme }) => theme.colors.gray12};
       ::placeholder {
         color: ${({ theme }) => theme.colors.gray10};
