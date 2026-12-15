@@ -1,4 +1,5 @@
 import { CONFIG } from "site.config"
+import { getIssueTags } from "src/routes/Issues/tags"
 import Tag from "src/components/Tag"
 import { TPost } from "src/types"
 import { formatDate } from "src/libs/utils"
@@ -13,7 +14,9 @@ type Props = {
 const PostHeader: React.FC<Props> = ({ data }) => {
   return (
     <StyledWrapper>
-      <h1 className="title" data-post-part>{data.title}</h1>
+      <h1 className="title" data-post-part>
+        {data.title}
+      </h1>
       {data.type[0] !== "Paper" && (
         <nav>
           <div className="top">
@@ -42,11 +45,13 @@ const PostHeader: React.FC<Props> = ({ data }) => {
           <div className="mid">
             {data.tags && (
               <div className="tags" data-post-part>
-                {data.tags.map((tag: string) => (
-                  <Tag key={tag} issues={!!data.issue}>
-                    {tag}
-                  </Tag>
-                ))}
+                {(data.issue ? getIssueTags(data) : data.tags).map(
+                  (tag: string) => (
+                    <Tag key={tag} issues={!!data.issue}>
+                      {tag}
+                    </Tag>
+                  )
+                )}
               </div>
             )}
           </div>

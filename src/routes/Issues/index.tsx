@@ -1,18 +1,44 @@
-import styled from "@emotion/styled"
+import { useTheme } from "@emotion/react"
 import { useRouter } from "next/router"
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  MdArrowUpward,
+  MdCalendarToday,
+  MdClose,
+  MdFilterList,
+  MdSearch,
+  MdTune,
+} from "react-icons/md"
 import SlidingTabs from "src/components/SlidingTabs"
 import useIssuesQuery from "src/hooks/useIssuesQuery"
 import usePostView from "src/hooks/usePostView"
 import { filterPosts } from "src/libs/utils/notion"
 import { handleLinkClick } from "src/libs/utils/viewTransition"
-import { MdSearch } from "react-icons/md"
+import { isoOf } from "../Briefing/render"
 import IncidentCard, { getIncidentTile } from "./IncidentCard"
-import { groupIncidents, Incident, ISSUE_STATES } from "./incidents"
+import BundleCard from "./BundleCard"
+import { groupIncidents, ISSUE_STATES } from "./incidents"
+import { EXCLUDED_TAGS, ISSUE_TYPE_TAGS } from "./tags"
 import { ISSUE_COLORS } from "./colors"
-import { useTheme } from "@emotion/react"
+import {
+  IssueFilters,
+  matchesFilters,
+  readFilters,
+  toggleValue,
+} from "./filters"
+import FilterControls, { FilterMode } from "./FilterControls"
+import IssueCalendar from "./IssueCalendar"
+import RangeDialog from "./RangeDialog"
+import ViewSettings, { useIssuePreferences } from "./ViewSettings"
+import IssueSheet from "./IssueSheet"
+import { Wrapper } from "./styles"
 
+const sheetTabs = [
+  { key: "filters", label: "필터" },
+  { key: "date", label: "날짜" },
+  { key: "view", label: "보기" },
+]
 export default function Issues() {
   const router = useRouter()
   const theme = useTheme()
@@ -20,179 +46,226 @@ export default function Issues() {
   const [view] = usePostView()
   const incidents = useMemo(() => groupIncidents(filterPosts(issues)), [issues])
   const [search, setSearch] = useState("")
-  // 오늘 날짜로 정하면 달이 바뀔 때 미리 만든 HTML 과 어긋난다
+  const filters = { ...readFilters(router.query), search }
+  const [today, setToday] = useState("")
   const [month, setMonth] = useState(
     () =>
       incidents
         .map((incident) => incident.occurredAt.slice(0, 7))
         .sort()
-        .pop() ?? "2026-12"
+        .pop() || "2026-12"
   )
-  const read = (key: string) =>
-    typeof router.query[key] === "string" ? (router.query[key] as string) : ""
-  const source = read("source"),
-    state = read("state"),
-    tag = read("tag"),
-    day = read("day")
+  const [scrolled, setScrolled] = useState(false)
+  const [sheet, setSheet] = useState("")
+  const [rangeOpen, setRangeOpen] = useState(false)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const heading = useRef<HTMLDivElement>(null)
+  const preferences = useIssuePreferences()
   useEffect(() => {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) setMonth(day.slice(0, 7))
-  }, [day])
-  const matches = (incident: Incident, skip?: string) =>
-    (skip === "source" || !source || incident.source === source) &&
-    (skip === "state" || !state || incident.state === state) &&
-    (skip === "tag" ||
-      !tag ||
-      incident.products.includes(tag) ||
-      incident.posts.some((post) => post.tags?.includes(tag))) &&
-    (skip === "day" || !day || incident.occurredAt === day) &&
-    (!search.trim() ||
-      incident.posts.some((post) =>
-        `${post.title} ${post.summary || ""} ${post.tags?.join(" ") || ""} ${
-          post.issue?.products.join(" ") || ""
-        }`
-          .toLocaleLowerCase()
-          .includes(search.trim().toLocaleLowerCase())
-      ))
-  const filtered = incidents.filter((incident) => matches(incident))
-  const update = (key: string, value: string) => {
-    const query = { ...router.query }
-    if (key === "source") {
-      delete query.state
-      delete query.tag
-      delete query.day
+    const date = new Date()
+    const value = isoOf(date.getFullYear(), date.getMonth(), date.getDate())
+    setToday(value)
+    // 오늘과 브라우저 상태는 마운트 뒤에만 읽는다.
+    const scroll = () =>
+      setScrolled((heading.current?.getBoundingClientRect().bottom || 0) < 76)
+    scroll()
+    window.addEventListener("scroll", scroll, { passive: true })
+    window.addEventListener("resize", scroll)
+    return () => {
+      window.removeEventListener("scroll", scroll)
+      window.removeEventListener("resize", scroll)
     }
-    if (value) query[key] = value
-    else delete query[key]
-    router.replace({ pathname: "/issues", query }, undefined, {
+  }, [])
+  useEffect(() => {
+    const date = filters.day || filters.from
+    if (date) setMonth(date.slice(0, 7))
+  }, [filters.day, filters.from])
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement
+      const typing =
+        target.matches("input, textarea, select") || target.isContentEditable
+      if (
+        event.key === "/" &&
+        !typing &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !document.querySelector("dialog[open]")
+      ) {
+        event.preventDefault()
+        searchInput.current?.focus()
+      }
+      if (event.key === "Escape" && target === searchInput.current) {
+        event.preventDefault()
+        setSearch("")
+      }
+    }
+    document.addEventListener("keydown", keydown)
+    return () => document.removeEventListener("keydown", keydown)
+  }, [])
+  const update = (patch: Partial<IssueFilters>) => {
+    const next = { ...filters, ...patch }
+    const query = { ...router.query }
+    const values: Record<string, string> = {
+      source: next.source,
+      state: next.states.join(","),
+      tag: next.tags.join(","),
+      mode: next.mode === "and" ? "and" : "",
+      day: next.day,
+      from: next.from,
+      to: next.to,
+    }
+    Object.entries(values).forEach(([key, value]) => {
+      if (value) query[key] = value
+      else delete query[key]
+    })
+    void router.replace({ pathname: "/issues", query }, undefined, {
       shallow: true,
       scroll: false,
     })
   }
+  const filtered = incidents.filter((incident) =>
+    matchesFilters(incident, filters)
+  )
+  const active = !!(
+    filters.states.length ||
+    filters.tags.length ||
+    filters.day ||
+    filters.from ||
+    filters.to ||
+    search ||
+    filters.mode === "and"
+  )
   const clear = () => {
     setSearch("")
-    router.replace("/issues", undefined, { shallow: true, scroll: false })
+    update({ states: [], tags: [], mode: "or", day: "", from: "", to: "" })
+  }
+  const top = () =>
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    })
+  const products = [
+    ...new Set([
+      ...incidents.flatMap((incident) => incident.products),
+      ...filters.tags,
+    ]),
+  ]
+    .filter((tag) => !EXCLUDED_TAGS.has(tag) && !ISSUE_TYPE_TAGS.includes(tag))
+    .sort()
+  const types = ISSUE_TYPE_TAGS.filter((tag) =>
+    incidents.some((incident) =>
+      incident.posts.some((post) => post.tags?.includes(tag))
+    )
+  )
+  const tagControls = {
+    incidents,
+    filters,
+    onToggle: (tag: string) => update({ tags: toggleValue(filters.tags, tag) }),
   }
   const sourceItems = useMemo(
-    () => [
-      {
-        key: "",
-        label: (
-          <>
-            전체 <span className="count">{incidents.length}</span>
-          </>
-        ),
-      },
-      ...["MS", "AWS"].map((key) => ({
+    () =>
+      ["", "MS", "AWS"].map((key) => ({
         key,
         label: (
           <>
-            {key}{" "}
+            {key || "전체"}
             <span className="count">
-              {incidents.filter((incident) => incident.source === key).length}
+              {
+                incidents.filter((incident) => !key || incident.source === key)
+                  .length
+              }
             </span>
           </>
         ),
       })),
-    ],
     [incidents]
   )
-  const products = [
-    ...new Set(
-      incidents
-        .filter((incident) => !source || incident.source === source)
-        .flatMap((incident) => incident.products)
-    ),
-  ].sort()
-  const [year, monthNumber] = month.split("-").map(Number)
-  const firstWeekday = new Date(year, monthNumber - 1, 1).getDay()
-  const days = new Date(year, monthNumber, 0).getDate()
-  const shiftMonth = (delta: number) => {
-    const date = new Date(year, monthNumber - 1 + delta, 1)
-    setMonth(
-      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
-    )
-  }
-
+  const reset = (
+    <button
+      type="button"
+      className="reset-button"
+      disabled={!active}
+      onClick={clear}
+    >
+      초기화
+    </button>
+  )
+  const mode = (
+    <FilterMode mode={filters.mode} onChange={(mode) => update({ mode })} />
+  )
+  const controls = (compact = false) => (
+    <FilterControls
+      incidents={incidents}
+      filters={filters}
+      onChange={update}
+      products={products}
+      types={types}
+      compact={compact}
+    />
+  )
+  const calendar = (
+    <IssueCalendar
+      incidents={incidents.filter((incident) =>
+        matchesFilters(incident, { ...filters, day: "", from: "", to: "" })
+      )}
+      month={month}
+      onMonth={setMonth}
+      today={today}
+      day={filters.day}
+      onDay={(day) =>
+        update({ day: day === filters.day ? "" : day, from: "", to: "" })
+      }
+      onRange={() => setRangeOpen(true)}
+    />
+  )
   return (
     <Wrapper>
       <div className="strip">
         <SlidingTabs
           className="sources"
           items={sourceItems}
-          value={source}
-          onChange={(key) => update("source", key)}
+          value={filters.source}
+          onChange={(source) => update({ source })}
           label="이슈 출처"
         />
         <label className="find">
           <MdSearch aria-hidden />
           <input
+            ref={searchInput}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="이슈·제품 찾기"
+            placeholder="제목·유형·제품·CVE·KB 찾기"
             aria-label="이슈 검색"
           />
+          {!!search && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("")
+                searchInput.current?.focus()
+              }}
+              aria-label="검색어 지우기"
+            >
+              <MdClose aria-hidden />
+            </button>
+          )}
         </label>
       </div>
       <div className="cols">
         <aside className="lt">
-          <div className="panel states">
-            <h3>진행 상태</h3>
-            <div className="state-list">
-              {["", ...ISSUE_STATES].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={state === value}
-                  onClick={() => update("state", state === value ? "" : value)}
-                >
-                  <i
-                    style={{
-                      background: value
-                        ? ISSUE_COLORS[theme.scheme][value as Incident["state"]]
-                        : theme.colors.gray9,
-                    }}
-                  />
-                  {value || "전체"}
-                  <span className="mono">
-                    {
-                      incidents.filter(
-                        (incident) =>
-                          matches(incident, "state") &&
-                          (!value || incident.state === value)
-                      ).length
-                    }
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="panel products">
-            <h3>제품</h3>
-            <div className="chips">
-              {products.map((product) => (
-                <button
-                  key={product}
-                  type="button"
-                  aria-pressed={tag === product}
-                  onClick={() => update("tag", tag === product ? "" : product)}
-                >
-                  {product}
-                  <span className="mono">
-                    {
-                      incidents.filter(
-                        (incident) =>
-                          matches(incident, "tag") &&
-                          incident.products.includes(product)
-                      ).length
-                    }
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          {controls()}
+          {scrolled && (
+            <button type="button" className="to-top" onClick={top}>
+              <MdArrowUpward aria-hidden />맨 위로
+            </button>
+          )}
         </aside>
         <div className="mid panel" data-main-col>
-          <div className="heading">
+          <div className="heading" ref={heading}>
             <h1>이슈 알림</h1>
             <span className="mono">
               {filtered.length}건 · 글{" "}
@@ -202,464 +275,175 @@ export default function Issues() {
               )}
               편
             </span>
-          </div>
-          {(source || state || tag || day || search) && (
-            <div className="conditions">
-              <span>
-                {[source, state, tag, day].filter(Boolean).join(" · ")}
-              </span>
-              <button type="button" onClick={clear}>
-                조건 지우기
+            <div className="heading-actions">
+              {mode}
+              {reset}
+              <button
+                type="button"
+                className="mobile-tool"
+                onClick={() => setSheet("date")}
+                aria-label="날짜 고르기"
+              >
+                <MdCalendarToday aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="mobile-tool"
+                onClick={() => setSheet("view")}
+                aria-label="보기 설정"
+              >
+                <MdTune aria-hidden />
               </button>
             </div>
+          </div>
+          {(filters.day || filters.from || filters.to) && (
+            <p className="selected-date" aria-live="polite">
+              {filters.day ||
+                `${filters.from || "처음"} - ${filters.to || "마지막"}`}
+            </p>
           )}
           <div aria-live="polite">
-            {ISSUE_STATES.map((value) => {
+            {ISSUE_STATES.map((state) => {
               const group = filtered.filter(
-                (incident) => incident.state === value
+                (incident) => incident.state === state
               )
-              if (!group.length) return null
               return (
-                <section key={value}>
-                  <h2 className="group-title">
-                    <i
-                      style={{ background: ISSUE_COLORS[theme.scheme][value] }}
-                    />
-                    {value}
-                    <span className="mono">{group.length}</span>
-                  </h2>
-                  <div className="collection" data-view={view}>
-                    {group.map((incident, index) => (
-                      <IncidentCard
-                        key={incident.post.id}
-                        incident={incident}
-                        view={view}
-                        tile={getIncidentTile(index, group.length)}
+                !!group.length && (
+                  <section key={state}>
+                    <h2 className="group-title">
+                      <i
+                        style={{
+                          background: ISSUE_COLORS[theme.scheme][state],
+                        }}
                       />
-                    ))}
-                  </div>
-                </section>
+                      {state}
+                      <span className="mono">{group.length}</span>
+                    </h2>
+                    <div className="collection" data-view={view}>
+                      {group.map((incident, index) =>
+                        view === "bundle" ? (
+                          <BundleCard
+                            key={incident.post.id}
+                            incident={incident}
+                            tagControls={tagControls}
+                            search={search}
+                          />
+                        ) : (
+                          <IncidentCard
+                            key={incident.post.id}
+                            incident={incident}
+                            tagControls={tagControls}
+                            view={view}
+                            search={search}
+                            tile={getIncidentTile(index, group.length)}
+                          />
+                        )
+                      )}
+                    </div>
+                  </section>
+                )
               )
             })}
             {!filtered.length && (
               <div className="empty">
                 조건에 맞는 이슈가 없습니다.
                 <br />
-                <button type="button" onClick={clear}>
-                  조건 지우기
+                <button type="button" onClick={clear} disabled={!active}>
+                  초기화
                 </button>
               </div>
             )}
           </div>
         </div>
         <aside className="rt">
+          <div className="panel">{calendar}</div>
           <div className="panel">
-            <div className="calendar-heading">
-              <h3>
-                {year}년 {monthNumber}월
-              </h3>
-              <button
-                type="button"
-                onClick={() => shiftMonth(-1)}
-                aria-label="이전 달"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                onClick={() => shiftMonth(1)}
-                aria-label="다음 달"
-              >
-                ›
-              </button>
-            </div>
-            <div className="calendar">
-              {Array.from("일월화수목금토").map((label) => (
-                <span key={label}>{label}</span>
-              ))}
-              {Array.from({ length: firstWeekday }, (_, index) => (
-                <span key={`blank${index}`} />
-              ))}
-              {Array.from({ length: days }, (_, index) => {
-                const date = `${month}-${String(index + 1).padStart(2, "0")}`
-                const events = incidents.filter(
-                  (incident) =>
-                    matches(incident, "day") && incident.occurredAt === date
-                )
-                return events.length ? (
-                  <button
-                    type="button"
-                    key={date}
-                    aria-pressed={day === date}
-                    aria-label={`${year}년 ${monthNumber}월 ${
-                      index + 1
-                    }일 이슈 ${events.length}건`}
-                    onClick={() => update("day", day === date ? "" : date)}
-                  >
-                    {index + 1}
-                    <i
-                      style={{
-                        background: ISSUE_COLORS[theme.scheme][events[0].state],
-                      }}
-                    />
-                  </button>
-                ) : (
-                  <span key={date}>{index + 1}</span>
-                )
-              })}
-            </div>
-            <p className="note">점이 있는 날에 이슈가 발생했습니다</p>
+            <ViewSettings {...preferences} />
           </div>
           <div className="panel briefing-links">
             <h3>매일 수집본</h3>
             <Link href="/briefing/ms" onClick={handleLinkClick}>
-              MS 이슈 체크 <span aria-hidden="true">↗</span>
+              MS 이슈 체크
             </Link>
             <Link href="/briefing/aws" onClick={handleLinkClick}>
-              AWS 이슈 체크 <span aria-hidden="true">↗</span>
+              AWS 이슈 체크
             </Link>
-            <p className="note">매일 모은 소식은 브리핑에서 볼 수 있습니다</p>
+            <p className="note">매일 모은 소식은 브리핑에서 볼 수 있습니다.</p>
           </div>
         </aside>
       </div>
+      <div
+        className="collapsed-header"
+        data-visible={scrolled}
+        aria-hidden={!scrolled}
+        {...(!scrolled ? { inert: "" } : {})}
+      >
+        <div className="collapsed-title">
+          <strong>이슈 알림</strong>
+          <span className="mono">{filtered.length}건</span>
+          {reset}
+          {mode}
+        </div>
+        {controls(true)}
+      </div>
+      {scrolled && (
+        <div className="floating-actions" role="group" aria-label="이슈 도구">
+          <button
+            type="button"
+            onClick={() => setSheet("filters")}
+            aria-label={`필터${active ? ", 조건 적용 중" : ""}`}
+          >
+            <MdFilterList aria-hidden />
+            {active && <i className="active-dot" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet("date")}
+            aria-label="날짜 고르기"
+          >
+            <MdCalendarToday aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet("view")}
+            aria-label="보기 설정"
+          >
+            <MdTune aria-hidden />
+          </button>
+          <button type="button" onClick={top} aria-label="맨 위로">
+            <MdArrowUpward aria-hidden />
+          </button>
+        </div>
+      )}
+      <IssueSheet open={!!sheet} title="이슈 도구" onClose={() => setSheet("")}>
+        <SlidingTabs
+          className="sheet-tabs"
+          items={sheetTabs}
+          value={sheet}
+          onChange={setSheet}
+          label="이슈 도구 선택"
+        />
+        {sheet === "filters" && (
+          <>
+            <div className="sheet-actions">
+              {mode}
+              {reset}
+            </div>
+            {controls()}
+          </>
+        )}
+        {sheet === "date" && calendar}
+        {sheet === "view" && <ViewSettings {...preferences} />}
+      </IssueSheet>
+      <RangeDialog
+        open={rangeOpen}
+        onClose={() => setRangeOpen(false)}
+        incidents={incidents}
+        today={today}
+        from={filters.from}
+        to={filters.to}
+        onApply={(from, to) => update({ from, to, day: "" })}
+      />
     </Wrapper>
   )
 }
-
-const Wrapper = styled.div`
-  padding: 12px 0 64px;
-  color: ${({ theme }) => theme.colors.gray12};
-  font-size: 14px;
-  button,
-  input {
-    font: inherit;
-  }
-  button:focus-visible,
-  input:focus-visible,
-  a:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.surfaces.focusRing};
-    outline-offset: 2px;
-  }
-  .mono {
-    font: 12px/18px ${({ theme }) => theme.variables.monoFont};
-    color: ${({ theme }) => theme.colors.gray10};
-  }
-  .strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 5px;
-    border-radius: 24px;
-    view-transition-name: src-bar;
-    ${({ theme }) => theme.surfaces.clay}
-  }
-  .sources > button,
-  .sources .ind > span {
-    height: 34px;
-    padding: 0 14px;
-    font-size: 15px;
-    font-weight: 600;
-  }
-  .sources .ind > span {
-    padding: 0;
-  }
-  .find {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    padding: 0 16px;
-    width: 320px;
-    border-radius: 999px;
-    color: ${({ theme }) => theme.colors.gray10};
-    ${({ theme }) => theme.surfaces.well}
-  }
-  .find svg {
-    flex-shrink: 0;
-    font-size: 18px;
-  }
-  .find input {
-    width: 100%;
-    min-width: 0;
-    color: ${({ theme }) => theme.colors.gray12};
-    background: none;
-    border: 0;
-    outline: 0;
-    font-size: 14px;
-  }
-  .cols {
-    display: grid;
-    grid-template-columns: 250px minmax(0, 1fr) 250px;
-    gap: 24px;
-    align-items: start;
-    padding-top: 12px;
-  }
-  .lt,
-  .rt {
-    display: grid;
-    gap: 12px;
-  }
-  .lt {
-    view-transition-name: sidebar-left;
-  }
-  .rt {
-    view-transition-name: sidebar-right;
-  }
-  .panel {
-    padding: 12px;
-    border-radius: 24px;
-    ${({ theme }) => theme.surfaces.clay}
-  }
-  .panel h3 {
-    font-size: 13px;
-    font-weight: 600;
-    padding: 4px 4px 8px;
-    color: ${({ theme }) => theme.colors.gray11};
-  }
-  .state-list button {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    box-sizing: border-box;
-    height: 40px;
-    padding: 0 12px;
-    border-radius: 12px;
-    color: ${({ theme }) => theme.colors.gray11};
-    font-weight: 500;
-  }
-  .state-list .mono {
-    margin-left: auto;
-  }
-  i {
-    display: inline-block;
-    flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-  }
-  .state-list button:hover,
-  .briefing-links a:hover {
-    ${({ theme }) => theme.surfaces.hover}
-  }
-  .state-list button[aria-pressed="true"] {
-    ${({ theme }) => theme.surfaces.claySoft} color: ${({ theme }) =>
-      theme.colors.gray12};
-    font-weight: 600;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chips button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 30px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    font-size: 13px;
-    ${({ theme }) => theme.surfaces.claySoft}
-  }
-  .chips button[aria-pressed="true"] {
-    ${({ theme }) => theme.surfaces.activePill} .mono {
-      color: inherit;
-    }
-  }
-  .mid {
-    min-width: 0;
-    padding: 24px 12px 12px;
-  }
-  .heading {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 0 16px 16px;
-  }
-  .heading h1 {
-    font-size: 24px;
-    line-height: 32px;
-    font-weight: 700;
-  }
-  .heading .mono {
-    margin-left: auto;
-  }
-  .conditions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-    padding: 0 16px 12px;
-    font-size: 13px;
-    color: ${({ theme }) => theme.colors.gray11};
-  }
-  .conditions button,
-  .empty button {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .group-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 20px 16px 10px;
-    font-size: 15px;
-    font-weight: 600;
-    border-top: 1px solid ${({ theme }) => theme.surfaces.hairline};
-  }
-  section + section {
-    margin-top: 20px;
-  }
-  .collection {
-    display: grid;
-    gap: 8px;
-  }
-  .collection[data-view="grid"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .collection[data-view="bento"] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: 166px;
-    grid-auto-flow: dense;
-    gap: 12px;
-  }
-  .collection[data-view="title"] {
-    gap: 2px;
-  }
-  .calendar-heading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .calendar-heading h3 {
-    flex: 1;
-  }
-  .calendar-heading button {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border-radius: 50%;
-    ${({ theme }) => theme.surfaces.claySoft}
-  }
-  .calendar {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    text-align: center;
-    font: 12px/32px ${({ theme }) => theme.variables.monoFont};
-    color: ${({ theme }) => theme.colors.gray10};
-  }
-  .calendar button,
-  .calendar > span {
-    position: relative;
-    height: 32px;
-    text-align: center;
-    font-size: 12px;
-  }
-  .calendar button {
-    border-radius: 50%;
-    color: ${({ theme }) => theme.colors.gray12};
-  }
-  .calendar button:hover {
-    ${({ theme }) => theme.surfaces.hover}
-  }
-  .calendar button[aria-pressed="true"] {
-    ${({ theme }) => theme.surfaces.activePill}
-  }
-  .calendar i {
-    position: absolute;
-    left: calc(50% - 2px);
-    bottom: 2px;
-    width: 4px;
-    height: 4px;
-  }
-  .note {
-    font-size: 12px;
-    line-height: 18px;
-    padding: 8px 4px 0;
-    margin: 0;
-    color: ${({ theme }) => theme.colors.gray10};
-  }
-  .briefing-links a {
-    display: flex;
-    justify-content: space-between;
-    padding: 10px 12px;
-    border-radius: 12px;
-  }
-  .empty {
-    padding: 48px 16px;
-    text-align: center;
-    color: ${({ theme }) => theme.colors.gray11};
-    line-height: 2;
-  }
-  @media (max-width: 1180px) {
-    .cols {
-      grid-template-columns: 210px minmax(0, 1fr);
-    }
-    .rt {
-      display: none;
-    }
-    .collection article[data-view="small"] {
-      grid-template-columns: minmax(0, 1fr);
-      .progress {
-        max-width: 260px;
-      }
-    }
-  }
-  @media (max-width: 767px) {
-    .strip {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 6px;
-    }
-    .sources {
-      display: flex;
-      > button {
-        flex: 1;
-        height: 38px;
-        padding: 0 4px;
-        font-size: 13px;
-      }
-    }
-    .find {
-      width: 100%;
-    }
-    .cols {
-      display: block;
-      padding-top: 8px;
-    }
-    .lt {
-      margin-bottom: 8px;
-      .products,
-      h3 {
-        display: none;
-      }
-    }
-    .state-list {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 2px;
-    }
-    .mid {
-      padding: 16px 8px 8px;
-    }
-    .heading {
-      padding: 0 8px 12px;
-    }
-    .group-title {
-      padding: 16px 8px 10px;
-    }
-    .collection[data-view="grid"] {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .collection[data-view="bento"] {
-      grid-template-columns: minmax(0, 1fr);
-      grid-auto-rows: auto;
-    }
-  }
-`

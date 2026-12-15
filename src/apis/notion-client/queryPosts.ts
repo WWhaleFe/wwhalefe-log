@@ -69,6 +69,10 @@ const toPost = (page: any, issue = false): TPost => {
       relatedIds: (props["관련 글"]?.relation ?? []).map(
         (item: any) => item.id
       ),
+      linkedIds: (props["관련 이슈"]?.relation ?? []).map(
+        (item: any) => item.id
+      ),
+      linkedReason: plainText(props["관련 이유"]),
       ...(props.발생일?.date?.start
         ? { occurredAt: props.발생일.date.start }
         : {}),

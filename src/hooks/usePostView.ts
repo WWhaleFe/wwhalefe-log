@@ -5,13 +5,18 @@ import { setCookie } from "cookies-next"
 import { queryKey } from "src/constants/queryKey"
 
 export const POST_VIEWS = ["large", "small", "grid", "bento", "title"] as const
-export type PostView = typeof POST_VIEWS[number]
+export const ISSUE_VIEWS = ["bundle", ...POST_VIEWS] as const
+export const ISSUE_VIEW_COOKIE = "issue-view-v2"
+export type PostView = typeof ISSUE_VIEWS[number]
 
 export const parsePostView = (
   value: unknown,
-  fallback: PostView = "large"
+  fallback: PostView = "large",
+  issues = false
 ): PostView =>
-  POST_VIEWS.includes(value as PostView) ? (value as PostView) : fallback
+  (issues ? ISSUE_VIEWS : POST_VIEWS).includes(value as never)
+    ? (value as PostView)
+    : fallback
 
 export const POST_VIEW_COOKIE = "post-view"
 
@@ -21,7 +26,7 @@ const usePostView = (): [PostView, (view: PostView) => void] => {
   const queryClient = useQueryClient()
   const issues = useRouter().pathname === "/issues"
   const key = issues ? "issueView" : "postView"
-  const fallback: PostView = issues ? "small" : "large"
+  const fallback: PostView = issues ? "bundle" : "large"
 
   const { data } = useQuery({
     queryKey: queryKey[key](),
@@ -31,7 +36,7 @@ const usePostView = (): [PostView, (view: PostView) => void] => {
 
   const setPostView = useCallback(
     (view: PostView) => {
-      setCookie(issues ? "issue-view" : POST_VIEW_COOKIE, view, {
+      setCookie(issues ? ISSUE_VIEW_COOKIE : POST_VIEW_COOKIE, view, {
         maxAge: COOKIE_MAX_AGE,
       })
       queryClient.setQueryData(queryKey[key](), view)
@@ -39,7 +44,7 @@ const usePostView = (): [PostView, (view: PostView) => void] => {
     [queryClient, key, issues]
   )
 
-  return [parsePostView(data, fallback), setPostView]
+  return [parsePostView(data, fallback, issues), setPostView]
 }
 
 export default usePostView

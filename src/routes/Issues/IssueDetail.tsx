@@ -5,6 +5,8 @@ import useIssuesQuery from "src/hooks/useIssuesQuery"
 import { handleLinkClick } from "src/libs/utils/viewTransition"
 import { TPost } from "src/types"
 import { groupIncidents } from "./incidents"
+import LinkedIssues from "./LinkedIssues"
+import { readingStyles } from "./styles"
 import IssueProgress from "./IssueProgress"
 
 export default function IssueDetail({ post }: { post: TPost }) {
@@ -39,14 +41,16 @@ export default function IssueDetail({ post }: { post: TPost }) {
             </Link>
           ))}
       </div>
+      <LinkedIssues linked={incident.linked} />
     </Wrapper>
   )
 }
 
 const Wrapper = styled.div`
+  ${readingStyles}
   padding: 20px;
   margin: 0 0 24px;
-  border-radius: 16px;
+  border-radius: 24px;
   ${({ theme }) => theme.surfaces.well}
   > ol {
     max-width: 420px;
@@ -61,6 +65,10 @@ const Wrapper = styled.div`
   }
   .pair:not(:empty) {
     margin-top: 16px;
+  }
+  a:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.surfaces.focusRing};
+    outline-offset: 2px;
   }
   a:hover {
     text-decoration: underline;

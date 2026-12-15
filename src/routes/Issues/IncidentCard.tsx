@@ -9,12 +9,18 @@ import { ISSUE_COLORS } from "./colors"
 import { Incident } from "./incidents"
 import IssueProgress, { issueDate } from "./IssueProgress"
 
+import IssueTags, { IssueTagControls } from "./IssueTags"
+import Highlight from "./Highlight"
+import LinkedIssues from "./LinkedIssues"
+
 type Tile = { columns: number; rows: number }
 
 type Props = {
   incident: Incident
   view: PostView
   tile: Tile
+  search?: string
+  tagControls: IssueTagControls
 }
 
 // 묶음마다 2~4건뿐이라 블로그 배치를 쓰면 모두 한 줄짜리가 된다.
@@ -25,17 +31,15 @@ export const getIncidentTile = (index: number, total: number): Tile => {
   return { columns: 2, rows: left === 2 || index % 3 === 0 ? 2 : 1 }
 }
 
-export default function IncidentCard({ incident, view, tile }: Props) {
-  const {
-    post,
-    state,
-    severity,
-    source,
-    occurredAt,
-    resolvedAt,
-    posts,
-    products,
-  } = incident
+export default function IncidentCard({
+  incident,
+  view,
+  tile,
+  search,
+  tagControls,
+}: Props) {
+  const { post, state, severity, source, occurredAt, resolvedAt, posts } =
+    incident
   const hasThumbnail =
     view === "large" || view === "grid" || (view === "bento" && tile.rows === 2)
   return (
@@ -79,10 +83,14 @@ export default function IncidentCard({ incident, view, tile }: Props) {
             onClick={handleLinkClick}
             className="title-link"
           >
-            {post.title}
+            <Highlight text={post.title} search={search} />
           </Link>
         </h2>
-        {(view === "small" || view === "large") && <p>{post.summary}</p>}
+        {(view === "small" || view === "large") && (
+          <p className="summary">
+            <Highlight text={post.summary} search={search} />
+          </p>
+        )}
         {view !== "title" && posts.length > 1 && (
           <div className="pair">
             {posts.map((member) => (
@@ -96,18 +104,11 @@ export default function IncidentCard({ incident, view, tile }: Props) {
             ))}
           </div>
         )}
-        {view === "large" && (
-          <div className="tags">
-            {products.map((tag) => (
-              <Link
-                key={tag}
-                href={{ pathname: "/issues", query: { tag } }}
-                onClick={handleLinkClick}
-              >
-                {tag}
-              </Link>
-            ))}
-          </div>
+        {(view === "small" || view === "large") && (
+          <LinkedIssues linked={incident.linked} search={search} compact />
+        )}
+        {(view === "small" || view === "large" || view === "grid") && (
+          <IssueTags post={post} controls={tagControls} />
         )}
       </div>
       <div className="progress">
@@ -173,8 +174,8 @@ const Card = styled.article<{ state: TIssue["state"] }>`
     color: ${({ theme }) => theme.colors.gray10};
   }
   h2 {
-    font-size: 17px;
-    line-height: 26px;
+    font-size: calc(var(--bf-fs, 17px) * 1.05);
+    line-height: 1.5;
     font-weight: 600;
     margin: 4px 0 0;
   }
@@ -197,8 +198,7 @@ const Card = styled.article<{ state: TIssue["state"] }>`
     color: ${({ theme }) => theme.colors.gray11};
     margin: 4px 0 0;
   }
-  .pair,
-  .tags {
+  .pair {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 16px;
@@ -206,20 +206,12 @@ const Card = styled.article<{ state: TIssue["state"] }>`
     font-size: 13px;
     color: ${({ theme }) => theme.surfaces.link};
   }
-  .pair a,
-  .tags a {
+  .pair a {
     position: relative;
     z-index: 2;
   }
-  .pair a:hover,
-  .tags a:hover {
+  .pair a:hover {
     text-decoration: underline;
-  }
-  .tags a {
-    padding: 2px 8px;
-    border-radius: 6px;
-    border: 1px solid ${({ theme }) => theme.surfaces.hairline};
-    color: ${({ theme }) => theme.colors.gray11};
   }
   .progress {
     align-self: center;
@@ -278,8 +270,8 @@ const Card = styled.article<{ state: TIssue["state"] }>`
       }
     }
     h2 {
-      font-size: 14px;
-      line-height: 20px;
+      font-size: calc(var(--bf-fs, 17px) * 0.85);
+      line-height: 1.5;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
@@ -312,8 +304,8 @@ const Card = styled.article<{ state: TIssue["state"] }>`
     h2 {
       flex: 1;
       margin: 0;
-      font-size: 14px;
-      line-height: 22px;
+      font-size: calc(var(--bf-fs, 17px) * 0.85);
+      line-height: 1.5;
     }
     .progress {
       flex: 0 0 80px;
