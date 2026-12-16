@@ -1,7 +1,7 @@
 import styled from "@emotion/styled"
 import Link from "next/link"
 import { handleLinkClick } from "src/libs/utils/viewTransition"
-import { Incident, postDate } from "./incidents"
+import { Incident, issueLabel, postDate } from "./incidents"
 import { ISSUE_COLORS } from "./colors"
 import IssueProgress, { issueDate } from "./IssueProgress"
 import IssueTags, { IssueTagControls } from "./IssueTags"
@@ -74,7 +74,9 @@ export default function BundleCard({
             <li key={post.id}>
               <div className="child-meta">
                 <span>
-                  {post.issue?.kind === "해결편" ? "해결 글" : "발생 글"}
+                  {post.issue?.kind === "해결편"
+                    ? "해결 글"
+                    : issueLabel(posts, post)}
                 </span>
                 <time>{issueDate(postDate(post))}</time>
               </div>

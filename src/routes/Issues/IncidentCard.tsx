@@ -6,7 +6,7 @@ import { PostView } from "src/hooks/usePostView"
 import { handleLinkClick } from "src/libs/utils/viewTransition"
 import { TIssue } from "src/types"
 import { ISSUE_COLORS } from "./colors"
-import { Incident } from "./incidents"
+import { Incident, issueLabel } from "./incidents"
 import IssueProgress, { issueDate } from "./IssueProgress"
 
 import IssueTags, { IssueTagControls } from "./IssueTags"
@@ -99,7 +99,10 @@ export default function IncidentCard({
                 href={`/${member.slug}`}
                 onClick={handleLinkClick}
               >
-                {member.issue?.kind === "해결편" ? "해결 글" : "발생 글"} ↗
+                {member.issue?.kind === "해결편"
+                  ? "해결 글"
+                  : issueLabel(posts, member)}{" "}
+                ↗
               </Link>
             ))}
           </div>
