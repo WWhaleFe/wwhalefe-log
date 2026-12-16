@@ -58,14 +58,18 @@ export function groupIncidents(posts: TPost[]): Incident[] {
       (a, b) =>
         new Date(a.date?.start_date || a.createdTime).getTime() -
           new Date(b.date?.start_date || b.createdTime).getTime() ||
+        Number(a.issue!.kind === "해결편") -
+          Number(b.issue!.kind === "해결편") ||
         a.id.localeCompare(b.id)
     )
+    const newest = [...members].reverse()
+    // 해결된 뒤 새 문제가 생기면 이슈 글이 하나 더 묶인다. 묶음은 가장 최근 문제를 따른다
     const post =
-      members.find((member) => member.issue!.kind === "이슈") || members[0]
-    const resolutions = members.filter(
-      (member) => member.issue!.kind === "해결편"
+      newest.find((member) => member.issue!.kind === "이슈") || members[0]
+    const reopened = members.some(
+      (member) => member.issue!.kind === "이슈" && member !== post
     )
-    const occurred = members.flatMap((member) =>
+    const occurred = (reopened ? [post] : members).flatMap((member) =>
       member.issue!.occurredAt ? [member.issue!.occurredAt!.slice(0, 10)] : []
     )
     const resolvedAt = members
@@ -74,14 +78,11 @@ export function groupIncidents(posts: TPost[]): Incident[] {
       )
       .sort()
       .pop()
-    const state = resolutions.length ? "해결됨" : post.issue!.state
-    const newest = [...members].reverse()
+    const state =
+      newest[0].issue!.kind === "해결편" ? "해결됨" : post.issue!.state
     incidents.push({
       post,
-      lead:
-        (state === "해결됨"
-          ? newest.find((member) => member.issue?.kind === "해결편")
-          : undefined) ?? newest[0],
+      lead: newest[0],
       linked: [],
       posts: members,
       state,
@@ -91,7 +92,9 @@ export function groupIncidents(posts: TPost[]): Incident[] {
         ? occurred
         : members.map(postDate)
       ).sort()[0],
-      ...(resolvedAt ? { resolvedAt: resolvedAt.slice(0, 10) } : {}),
+      ...(resolvedAt && state === "해결됨"
+        ? { resolvedAt: resolvedAt.slice(0, 10) }
+        : {}),
       products: [
         ...new Set(
           members
