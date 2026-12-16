@@ -4,7 +4,7 @@ import { useMemo } from "react"
 import useIssuesQuery from "src/hooks/useIssuesQuery"
 import { handleLinkClick } from "src/libs/utils/viewTransition"
 import { TPost } from "src/types"
-import { groupIncidents } from "./incidents"
+import { groupIncidents, issueLabel } from "./incidents"
 import LinkedIssues from "./LinkedIssues"
 import { readingStyles } from "./styles"
 import IssueProgress from "./IssueProgress"
@@ -36,8 +36,10 @@ export default function IssueDetail({ post }: { post: TPost }) {
               key={member.id}
               onClick={handleLinkClick}
             >
-              {member.issue?.kind === "해결편" ? "해결편" : "발생 글"}:{" "}
-              {member.title} ↗
+              {member.issue?.kind === "해결편"
+                ? "해결편"
+                : issueLabel(incident.posts, member, post)}
+              : {member.title} ↗
             </Link>
           ))}
       </div>

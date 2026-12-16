@@ -26,6 +26,14 @@ export type Incident = {
   products: string[]
 }
 
+/** 묶음 안 이슈 글의 이름표. 기준 글(없으면 첫 이슈 글)보다 뒤에 나온 글은 「이후 글」 */
+export const issueLabel = (
+  posts: TPost[],
+  member: TPost,
+  base = posts.find((post) => post.issue?.kind === "이슈")
+) =>
+  base && posts.indexOf(member) > posts.indexOf(base) ? "이후 글" : "발생 글"
+
 export function groupIncidents(posts: TPost[]): Incident[] {
   const issues = posts.filter((post) => post.issue)
   const byId = new Map(issues.map((post) => [normalize(post.id), post]))
